@@ -18,6 +18,9 @@ def save_metrics_table(metrics: dict[str, float], output_path: str | Path) -> No
     path.parent.mkdir(parents=True, exist_ok=True)
 
     table = pd.DataFrame(
-        [{"metric": metric_name, "value": metric_value} for metric_name, metric_value in metrics.items()]
+        [
+            {"metric": metric_name, "value": metric_value}
+            for metric_name, metric_value in metrics.items()
+        ]
     )
     table.to_csv(path, index=False)

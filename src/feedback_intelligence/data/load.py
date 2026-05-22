@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pandas as pd
 
-
 REQUIRED_REVIEW_COLUMNS = {"review_id", "review_text"}
 
 

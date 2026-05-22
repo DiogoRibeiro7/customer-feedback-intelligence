@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-
 _WHITESPACE_RE = re.compile(r"\s+")
 _URL_RE = re.compile(r"https?://\S+|www\.\S+")
 _HTML_RE = re.compile(r"<.*?>")

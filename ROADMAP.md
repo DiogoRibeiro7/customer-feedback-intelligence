@@ -11,39 +11,39 @@
 
 ## Stage 2 — Data exploration
 
-- [ ] Add first public review dataset.
-- [ ] Explore missing values.
-- [ ] Explore review length.
-- [ ] Explore rating distribution.
-- [ ] Identify frequent product issues.
-- [ ] Build first keyword-based aspect analysis.
+- [x] Add first public review dataset (Yelp / Amazon via HuggingFace).
+- [x] Explore missing values (notebook 01).
+- [x] Explore review length (notebook 01).
+- [x] Explore rating distribution (notebook 01).
+- [x] Identify frequent product issues (aspect coverage + negative-by-aspect).
+- [x] Build first keyword-based aspect analysis (`preprocessing/weak_labels.py`).
 
 ## Stage 3 — Label schema
 
-- [ ] Define aspect taxonomy.
-- [ ] Define sentiment taxonomy.
-- [ ] Define priority rules.
-- [ ] Define recommended action labels.
+- [x] Define aspect taxonomy (`docs/LABEL_SCHEMA.md`).
+- [x] Define sentiment taxonomy (`docs/LABEL_SCHEMA.md`).
+- [x] Define priority rules (`weak_labels.priority_from_row`).
+- [x] Define recommended action labels (`weak_labels.ASPECT_TO_ACTION`).
 - [ ] Create manual labelling guidelines.
-- [ ] Build a small labelled seed dataset.
+- [x] Build a small labelled seed dataset (weak-supervision pipeline).
 
 ## Stage 4 — Baseline supervised models
 
-- [ ] Train TF-IDF sentiment classifier.
-- [ ] Train TF-IDF multi-label aspect classifier.
+- [x] Train TF-IDF sentiment classifier (`scripts/train_baseline.py`).
+- [x] Train TF-IDF multi-label aspect classifier (`scripts/train_multilabel_model.py`).
 - [ ] Train priority classifier.
 - [ ] Train recommended-action classifier.
-- [ ] Save model metrics.
-- [ ] Add reproducible training scripts.
+- [x] Save model metrics (CSVs in `reports/`).
+- [x] Add reproducible training scripts (with `--input` / `--output` flags).
 
 ## Stage 5 — Evaluation
 
-- [ ] Add classification reports.
-- [ ] Add per-label precision and recall.
-- [ ] Add micro-F1 and macro-F1 metrics.
-- [ ] Add confusion analysis.
-- [ ] Add false positive and false negative examples.
-- [ ] Add threshold tuning for multi-label classification.
+- [x] Add classification reports (per-label CSV in `reports/`).
+- [x] Add per-label precision and recall.
+- [x] Add micro-F1 and macro-F1 metrics.
+- [x] Add confusion analysis (matrix + top confused pairs).
+- [x] Add false positive and false negative examples (per class / per aspect).
+- [x] Add threshold tuning for multi-label classification (`scripts/tune_thresholds.py`).
 
 ## Stage 6 — Business insights
 
