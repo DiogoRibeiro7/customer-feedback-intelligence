@@ -27,10 +27,10 @@ data/labels/*
 !data/processed/.gitkeep
 !data/labels/.gitkeep
 
-# Models and reports
-models/
-reports/
-outputs/
+# Models and reports (root-level artifact directories only)
+/models/
+/reports/
+/outputs/
 
 # OS
 .DS_Store

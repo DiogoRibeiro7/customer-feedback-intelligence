@@ -207,6 +207,37 @@ Run type checking:
 poetry run mypy src
 ```
 
+## Command-line interface
+
+After `poetry install`, the full pipeline is available through the
+`feedback-intelligence` console script. Each stage is a sub-command:
+
+```bash
+feedback-intelligence --help
+
+feedback-intelligence download yelp --n-samples 2000
+feedback-intelligence label yelp
+feedback-intelligence split data/labels/yelp_weakly_labeled.csv \
+    data/processed/yelp_train.csv data/processed/yelp_test.csv \
+    --stratify-column sentiment
+feedback-intelligence train sentiment data/processed/yelp_train.csv \
+    models/yelp_sentiment.joblib
+feedback-intelligence train aspects data/processed/yelp_train.csv \
+    models/yelp_aspects.joblib
+feedback-intelligence evaluate sentiment data/processed/yelp_test.csv \
+    --model models/yelp_sentiment.joblib --name yelp_sentiment
+feedback-intelligence evaluate aspects data/processed/yelp_test.csv \
+    --model models/yelp_aspects.joblib --name yelp_aspects
+feedback-intelligence dashboard data/labels/yelp_weakly_labeled.csv
+feedback-intelligence predict data/processed/yelp_test.csv \
+    --sentiment-model models/yelp_sentiment.joblib \
+    --aspect-model models/yelp_aspects.joblib \
+    --output data/processed/yelp_predictions.csv
+```
+
+`predict` returns aspects + sentiment + priority + recommended action
+for each row — the same four-label schema used during training.
+
 ## Quick start
 
 ### Option A — tiny built-in example (6 reviews)
@@ -329,6 +360,55 @@ validation rows are too small (1-5 positives for rare aspects) for the
 tuned threshold to generalise to the test set. The infrastructure is
 in place, but real improvement needs cross-validated tuning or a
 larger dataset.
+
+### Business insights
+
+`scripts/build_dashboard.py` reads a labelled CSV and writes six
+dashboard-ready tables to `reports/dashboard/`. Headline numbers from
+the 2000-row weakly-labelled Yelp sample:
+
+**Aspects ranked by share of negative mentions (top 6)**
+
+| aspect            | mentions | negative | share negative |
+|-------------------|---------:|---------:|---------------:|
+| delivery          |       75 |       57 |          0.760 |
+| returns_refunds   |      136 |       99 |          0.728 |
+| price             |      551 |      361 |          0.655 |
+| product_quality   |      134 |       87 |          0.649 |
+| usability         |       33 |       21 |          0.636 |
+| packaging         |       61 |       37 |          0.607 |
+
+**Priority distribution**
+
+| priority | count |
+|----------|------:|
+| low      |   643 |
+| medium   |   789 |
+| high     |   457 |
+| critical |   111 |
+
+**Top recommended actions**
+
+| action                    | count |
+|---------------------------|------:|
+| no_action_needed          |  1080 |
+| adjust_pricing            |   399 |
+| improve_support_response  |   338 |
+| improve_quality_control   |    70 |
+| fix_delivery_process      |    59 |
+
+The full CSVs include `product_improvement_summary.csv` (aspect → top
+priority → top action), `top_aspects_high_priority.csv`, and
+`representative_negative_reviews.csv` with sample texts per aspect for
+qualitative review.
+
+Build the tables yourself with:
+
+```bash
+poetry run python scripts/build_dashboard.py \
+    --input data/labels/yelp_weakly_labeled.csv \
+    --output-dir reports/dashboard
+```
 
 ## Notebook workflow
 

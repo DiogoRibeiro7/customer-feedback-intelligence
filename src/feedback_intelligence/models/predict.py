@@ -1,0 +1,124 @@
+"""Batch inference helpers.
+
+Combines a trained sentiment classifier and a trained multi-label
+aspect classifier into a single end-to-end prediction step that returns
+all four supervised label types (aspects, sentiment, priority,
+recommended action).
+
+Priority and recommended action are derived from the predicted aspect
+and sentiment columns using the same weak-supervision rules used to
+generate training labels. Once a model exists for priority or action,
+this module can be extended to call them instead.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Sequence
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from sklearn.pipeline import Pipeline
+
+from feedback_intelligence.models.multilabel import (
+    apply_thresholds,
+    predict_label_probabilities,
+)
+from feedback_intelligence.preprocessing.labels import aspect_columns
+from feedback_intelligence.preprocessing.weak_labels import (
+    apply_action_labels,
+    apply_priority_labels,
+)
+
+
+@dataclass(frozen=True)
+class PredictionBundle:
+    """Container for a batch-prediction run.
+
+    Attributes:
+        predictions: A DataFrame with ``review_text``, ``sentiment``,
+            ``priority``, ``recommended_action``, and one ``aspect_*``
+            column per known aspect.
+        aspect_probabilities: Optional probability matrix
+            ``(n_samples, n_aspects)`` when the aspect model was
+            queried with ``return_probabilities=True``.
+    """
+
+    predictions: pd.DataFrame
+    aspect_probabilities: np.ndarray | None = None
+
+
+def load_thresholds_json(path: Path) -> np.ndarray:
+    """Load per-aspect thresholds written by ``scripts/tune_thresholds.py``."""
+    payload = json.loads(Path(path).read_text())
+    return np.asarray(payload["thresholds"], dtype=float)
+
+
+def predict_feedback(
+    texts: Sequence[str] | pd.Series,
+    *,
+    sentiment_model: Pipeline,
+    aspect_model: Pipeline,
+    aspect_thresholds: np.ndarray | None = None,
+    ratings: Sequence[int | None] | pd.Series | None = None,
+    return_probabilities: bool = False,
+) -> PredictionBundle:
+    """Run sentiment and aspect prediction, then derive priority and action.
+
+    Args:
+        texts: Review texts to score.
+        sentiment_model: Fitted single-label sentiment pipeline.
+        aspect_model: Fitted multi-label aspect pipeline.
+        aspect_thresholds: Optional per-aspect decision thresholds. When
+            provided, the aspect model is queried via ``predict_proba``
+            and thresholds are applied. When omitted, the model's own
+            ``predict`` output is used.
+        ratings: Optional 1-5 ratings used by the priority rule. When
+            omitted, priority is derived from sentiment plus aspect
+            count without rating signal.
+        return_probabilities: When ``True``, also returns the raw
+            aspect probability matrix in the bundle.
+
+    Returns:
+        PredictionBundle.
+    """
+    text_list = [str(item) for item in texts]
+    aspect_cols = aspect_columns()
+    label_names = [column.removeprefix("aspect_") for column in aspect_cols]
+
+    sentiment_predictions = list(sentiment_model.predict(text_list))
+
+    probabilities: np.ndarray | None = None
+    if aspect_thresholds is None:
+        aspect_binary = np.asarray(aspect_model.predict(text_list))
+        if return_probabilities:
+            probabilities = predict_label_probabilities(aspect_model, text_list)
+    else:
+        probabilities = predict_label_probabilities(aspect_model, text_list)
+        aspect_binary = apply_thresholds(probabilities, aspect_thresholds)
+
+    if aspect_binary.shape[1] != len(aspect_cols):
+        raise ValueError(
+            f"Aspect model produced {aspect_binary.shape[1]} columns but "
+            f"the schema expects {len(aspect_cols)} ({', '.join(label_names)})."
+        )
+
+    frame = pd.DataFrame({"review_text": text_list})
+    for column, values in zip(aspect_cols, aspect_binary.T, strict=True):
+        frame[column] = values.astype(int)
+    frame["sentiment"] = sentiment_predictions
+
+    if ratings is not None:
+        frame["rating"] = list(ratings)
+    elif "rating" not in frame.columns:
+        frame["rating"] = pd.NA
+
+    with_priority = apply_priority_labels(frame)
+    with_action = apply_action_labels(with_priority)
+
+    return PredictionBundle(
+        predictions=with_action,
+        aspect_probabilities=probabilities if return_probabilities else None,
+    )

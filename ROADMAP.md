@@ -47,12 +47,12 @@
 
 ## Stage 6 — Business insights
 
-- [ ] Build product-improvement summary tables.
-- [ ] Track negative feedback by aspect.
-- [ ] Track issue priority distribution.
-- [ ] Identify top product categories with packaging complaints.
-- [ ] Identify reviews that explain the most frequent issues.
-- [ ] Export dashboard-ready CSV files.
+- [x] Build product-improvement summary tables (`product_improvement_summary`).
+- [x] Track negative feedback by aspect (`summarize_negative_feedback_by_aspect`).
+- [x] Track issue priority distribution (`summarize_priority_distribution`).
+- [x] Identify top product categories with packaging complaints (`top_categories_by_aspect`, runnable once category data exists).
+- [x] Identify reviews that explain the most frequent issues (`representative_reviews_per_aspect`).
+- [x] Export dashboard-ready CSV files (`scripts/build_dashboard.py`).
 
 ## Stage 7 — Advanced models
 
@@ -64,9 +64,9 @@
 
 ## Stage 8 — Production readiness
 
-- [ ] Add model persistence.
-- [ ] Add batch inference script.
-- [ ] Add CLI.
-- [ ] Add data validation.
-- [ ] Add CI workflow.
+- [x] Add model persistence (joblib via every train command).
+- [x] Add batch inference script (`feedback-intelligence predict`).
+- [x] Add CLI (`feedback-intelligence` Typer app with sub-commands).
+- [x] Add data validation (`data/validate.py` + schema checks in loader).
+- [x] Add CI workflow (`.github/workflows/ci.yml`).
 - [ ] Add documentation site.
