@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
 
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
@@ -95,7 +94,7 @@ def train_text_classifier(
     return model
 
 
-def predict_text_labels(model: Any, texts: pd.Series | list[str]) -> list[str]:
+def predict_text_labels(model: object, texts: pd.Series | list[str]) -> list[str]:
     """Predict labels for a collection of review texts.
 
     Args:

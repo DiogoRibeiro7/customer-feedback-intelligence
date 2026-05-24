@@ -324,6 +324,33 @@ weak-supervised by the keyword + rating rules.
 | recall_macro    | 0.302 |
 | f1_macro        | 0.316 |
 
+**Version 2 — Sentence embeddings (`all-MiniLM-L6-v2`) + logistic regression**
+
+Install the optional group with `poetry install --with embeddings`,
+then `feedback-intelligence train embed-sentiment` /
+`train embed-aspects`. Same 1600/400 split.
+
+| sentiment metric | TF-IDF | Embeddings | Δ |
+|------------------|------:|------:|------:|
+| accuracy         | 0.698 | 0.655 | -0.043 |
+| precision_macro  | 0.458 | 0.510 | +0.052 |
+| recall_macro     | 0.468 | 0.557 | +0.089 |
+| f1_macro         | 0.463 | **0.518** | **+0.055** |
+
+| aspects metric   | TF-IDF | Embeddings |
+|------------------|------:|------:|
+| subset_accuracy  | 0.495 | 0.280 |
+| f1_micro         | 0.683 | 0.519 |
+| f1_macro         | 0.316 | 0.270 |
+
+Embeddings lift macro F1 on **sentiment** by handling the minority
+classes (neutral, mixed) better than TF-IDF — they trade accuracy on
+the dominant class for balanced recall. On **aspects** they regress
+because the aspect ground truth is itself defined by keyword rules:
+any model without direct access to those keywords loses relative to
+TF-IDF. Detailed write-ups per model live in
+[`docs/MODEL_CARDS.md`](docs/MODEL_CARDS.md).
+
 The micro/macro F1 gap on the aspect task surfaces an honest finding:
 Yelp restaurant reviews under-represent aspects like packaging,
 durability, and documentation, so those labels have very low support

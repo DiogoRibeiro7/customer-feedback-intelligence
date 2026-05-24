@@ -29,6 +29,12 @@ ruff = "^0.6.0"
 mypy = "^1.11.0"
 pre-commit = "^3.8.0"
 
+[tool.poetry.group.embeddings]
+optional = true
+
+[tool.poetry.group.embeddings.dependencies]
+sentence-transformers = ">=3.0,<6.0"
+
 [tool.poetry.scripts]
 feedback-intelligence = "feedback_intelligence.cli:main"
 

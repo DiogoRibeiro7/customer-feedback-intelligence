@@ -56,6 +56,12 @@ from feedback_intelligence.models.baseline import (
     TextClassificationConfig,
     train_text_classifier,
 )
+from feedback_intelligence.models.embedding_classifier import (
+    EmbeddingAspectConfig,
+    EmbeddingSentimentConfig,
+    train_embedding_aspect_model,
+    train_embedding_sentiment_model,
+)
 from feedback_intelligence.models.multilabel import (
     MultiLabelAspectConfig,
     apply_thresholds,
@@ -209,6 +215,60 @@ def train_aspects(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, output_path)
     console.print(f"Saved aspect classifier to [green]{output_path}[/green]")
+
+
+@train_app.command("embed-sentiment")
+def train_embed_sentiment(
+    input_path: Path = typer.Argument(..., help="Labelled CSV."),
+    output_path: Path = typer.Argument(..., help="Where to save the model."),
+    label_column: str = typer.Option("sentiment", help="Target column name."),
+    model_name: str = typer.Option(
+        "all-MiniLM-L6-v2",
+        help="sentence-transformers model id.",
+    ),
+) -> None:
+    """Train an embedding-backed single-label classifier (Version 2)."""
+    if not input_path.exists():
+        raise typer.BadParameter(f"Missing input dataset: {input_path}")
+
+    data = pd.read_csv(input_path)
+    config = EmbeddingSentimentConfig(
+        text_column="review_text",
+        label_column=label_column,
+        model_name=model_name,
+    )
+    console.print(f"Encoding {len(data):,} reviews with [bold]{model_name}[/bold]...")
+    model = train_embedding_sentiment_model(data, config)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, output_path)
+    console.print(f"Saved embedding sentiment model to [green]{output_path}[/green]")
+
+
+@train_app.command("embed-aspects")
+def train_embed_aspects(
+    input_path: Path = typer.Argument(..., help="Labelled CSV."),
+    output_path: Path = typer.Argument(..., help="Where to save the model."),
+    model_name: str = typer.Option(
+        "all-MiniLM-L6-v2",
+        help="sentence-transformers model id.",
+    ),
+) -> None:
+    """Train an embedding-backed multi-label aspect classifier (Version 2)."""
+    if not input_path.exists():
+        raise typer.BadParameter(f"Missing input dataset: {input_path}")
+
+    data = pd.read_csv(input_path)
+    config = EmbeddingAspectConfig(
+        text_column="review_text",
+        model_name=model_name,
+    )
+    console.print(f"Encoding {len(data):,} reviews with [bold]{model_name}[/bold]...")
+    model = train_embedding_aspect_model(data, config)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, output_path)
+    console.print(f"Saved embedding aspect classifier to [green]{output_path}[/green]")
 
 
 @evaluate_app.command("sentiment")

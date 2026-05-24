@@ -56,11 +56,11 @@
 
 ## Stage 7 — Advanced models
 
-- [ ] Add sentence embeddings.
+- [x] Add sentence embeddings (`models/embeddings.py` + optional `embeddings` poetry group).
 - [ ] Add transformer-based classifier.
 - [ ] Add multi-task model.
-- [ ] Compare transformer model against classical baseline.
-- [ ] Add model cards and limitations.
+- [x] Compare transformer model against classical baseline (sentence-embedding vs TF-IDF in `docs/MODEL_CARDS.md`).
+- [x] Add model cards and limitations (`docs/MODEL_CARDS.md`).
 
 ## Stage 8 — Production readiness
 
