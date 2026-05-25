@@ -100,8 +100,12 @@ def top_misclassified_pairs(
                 }
             )
 
+    columns = ["true_label", "predicted_label", "count"]
+    if not rows:
+        return pd.DataFrame(columns=columns)
+
     return (
-        pd.DataFrame(rows)
+        pd.DataFrame(rows, columns=columns)
         .sort_values("count", ascending=False)
         .head(top_k)
         .reset_index(drop=True)

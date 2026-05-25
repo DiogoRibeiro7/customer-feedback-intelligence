@@ -59,6 +59,27 @@ def _training_frame() -> pd.DataFrame:
     return frame
 
 
+def _priority_training_frame() -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            {"review_text": "loved it, amazing experience", "priority": "low"},
+            {"review_text": "great product, no issues", "priority": "low"},
+            {"review_text": "average experience, fine I guess", "priority": "medium"},
+            {"review_text": "slow delivery but okay overall", "priority": "medium"},
+            {"review_text": "package was crushed and broken", "priority": "high"},
+            {"review_text": "delivery slow, box damaged", "priority": "high"},
+            {
+                "review_text": "absolutely awful, broken, never arrived, worst ever",
+                "priority": "critical",
+            },
+            {
+                "review_text": "horrible, broke immediately, refund refused",
+                "priority": "critical",
+            },
+        ]
+    )
+
+
 def test_cli_help_lists_subcommands() -> None:
     runner = CliRunner()
     result = runner.invoke(app, ["--help"])
@@ -66,6 +87,43 @@ def test_cli_help_lists_subcommands() -> None:
     output = result.stdout
     for command in ("download", "label", "split", "train", "evaluate", "predict", "dashboard"):
         assert command in output
+
+
+def test_cli_train_and_evaluate_priority_round_trip(tmp_path: Path) -> None:
+    train = _priority_training_frame()
+    train_path = tmp_path / "priority_train.csv"
+    train.to_csv(train_path, index=False)
+
+    test_path = tmp_path / "priority_test.csv"
+    train.to_csv(test_path, index=False)
+
+    model_path = tmp_path / "priority.joblib"
+    reports_dir = tmp_path / "reports"
+
+    runner = CliRunner()
+    train_result = runner.invoke(
+        app, ["train", "priority", str(train_path), str(model_path)]
+    )
+    assert train_result.exit_code == 0, train_result.stdout
+    assert model_path.exists()
+
+    evaluate_result = runner.invoke(
+        app,
+        [
+            "evaluate",
+            "priority",
+            str(test_path),
+            "--model",
+            str(model_path),
+            "--reports-dir",
+            str(reports_dir),
+            "--name",
+            "test_priority",
+        ],
+    )
+    assert evaluate_result.exit_code == 0, evaluate_result.stdout
+    assert (reports_dir / "test_priority_aggregate.csv").exists()
+    assert (reports_dir / "test_priority_per_label.csv").exists()
 
 
 def test_cli_predict_round_trip(tmp_path: Path) -> None:

@@ -13,6 +13,7 @@ from feedback_intelligence.models.multilabel import (
     train_aspect_classifier,
 )
 from feedback_intelligence.models.predict import predict_feedback
+from feedback_intelligence.models.priority import train_priority_classifier
 from feedback_intelligence.preprocessing.labels import (
     ACTION_LABELS,
     ASPECT_LABELS,
@@ -95,6 +96,38 @@ def test_predict_feedback_returns_full_schema() -> None:
     assert set(predictions["sentiment"]).issubset(set(SENTIMENT_LABELS))
     assert set(predictions["priority"]).issubset(set(PRIORITY_LABELS))
     assert set(predictions["recommended_action"]).issubset(set(ACTION_LABELS))
+
+
+def test_predict_feedback_uses_priority_model_when_provided() -> None:
+    train = _training_frame()
+    sentiment_model = train_text_classifier(
+        train,
+        TextClassificationConfig(text_column="review_text", label_column="sentiment"),
+    )
+    aspect_model = train_aspect_classifier(
+        train, MultiLabelAspectConfig(text_column="review_text")
+    )
+
+    priority_train = pd.DataFrame(
+        [
+            {"review_text": "loved it, amazing", "priority": "low"},
+            {"review_text": "great product, no issues", "priority": "low"},
+            {"review_text": "package was crushed and broken", "priority": "high"},
+            {"review_text": "delivery slow, box damaged", "priority": "high"},
+        ]
+    )
+    priority_model = train_priority_classifier(priority_train)
+
+    bundle = predict_feedback(
+        ["the package was crushed and broken", "loved every minute of it"],
+        sentiment_model=sentiment_model,
+        aspect_model=aspect_model,
+        priority_model=priority_model,
+        ratings=[1, 5],
+    )
+
+    predictions = bundle.predictions
+    assert set(predictions["priority"]).issubset(set(PRIORITY_LABELS))
 
 
 def test_predict_feedback_returns_probabilities_when_requested() -> None:

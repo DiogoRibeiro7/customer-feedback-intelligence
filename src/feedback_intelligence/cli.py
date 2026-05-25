@@ -73,6 +73,10 @@ from feedback_intelligence.models.predict import (
     load_thresholds_json,
     predict_feedback,
 )
+from feedback_intelligence.models.priority import (
+    PriorityClassificationConfig,
+    train_priority_classifier,
+)
 from feedback_intelligence.preprocessing.labels import aspect_columns
 from feedback_intelligence.preprocessing.weak_labels import apply_weak_labels
 from feedback_intelligence.visualization.dashboard_data import (
@@ -199,6 +203,27 @@ def train_sentiment(
     console.print(f"Saved sentiment model to [green]{output_path}[/green]")
 
 
+@train_app.command("priority")
+def train_priority(
+    input_path: Path = typer.Argument(..., help="Labelled CSV."),
+    output_path: Path = typer.Argument(..., help="Where to save the model."),
+    label_column: str = typer.Option("priority", help="Target column name."),
+) -> None:
+    """Train a TF-IDF + logistic regression priority classifier."""
+    if not input_path.exists():
+        raise typer.BadParameter(f"Missing input dataset: {input_path}")
+
+    data = pd.read_csv(input_path)
+    config = PriorityClassificationConfig(
+        text_column="review_text", label_column=label_column
+    )
+    model = train_priority_classifier(data, config)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, output_path)
+    console.print(f"Saved priority model to [green]{output_path}[/green]")
+
+
 @train_app.command("aspects")
 def train_aspects(
     input_path: Path = typer.Argument(..., help="Labelled CSV."),
@@ -271,28 +296,24 @@ def train_embed_aspects(
     console.print(f"Saved embedding aspect classifier to [green]{output_path}[/green]")
 
 
-@evaluate_app.command("sentiment")
-def evaluate_sentiment(
-    input_path: Path = typer.Argument(..., help="Labelled test CSV."),
-    model: Path = typer.Option(..., "--model", help="Trained joblib model."),
-    label_column: str = typer.Option(
-        "sentiment", help="Ground-truth column name."
-    ),
-    reports_dir: Path = typer.Option(
-        Path("reports"), help="Where metric CSVs go."
-    ),
-    name: str | None = typer.Option(None, help="Run name prefix."),
-    error_examples: int = typer.Option(
-        5, help="FP/FN examples per class to save."
-    ),
+def _run_single_label_evaluation(
+    *,
+    input_path: Path,
+    model: Path,
+    label_column: str,
+    reports_dir: Path,
+    name: str | None,
+    error_examples: int,
 ) -> None:
-    """Evaluate a single-label classifier and save metric tables."""
+    """Shared body for single-label evaluation commands (sentiment, priority)."""
     if not input_path.exists():
         raise typer.BadParameter(f"Missing input dataset: {input_path}")
     if not model.exists():
         raise typer.BadParameter(f"Missing model: {model}")
 
     data = pd.read_csv(input_path)
+    if label_column not in data.columns:
+        raise typer.BadParameter(f"Missing label column: {label_column}")
     fitted = joblib.load(model)
     predictions = list(fitted.predict(data["review_text"].astype(str)))
 
@@ -341,6 +362,58 @@ def evaluate_sentiment(
             error_dir / f"{class_label}_fn.csv", index=False
         )
     console.print(f"Wrote metrics to [green]{reports_dir}[/green]")
+
+
+@evaluate_app.command("sentiment")
+def evaluate_sentiment(
+    input_path: Path = typer.Argument(..., help="Labelled test CSV."),
+    model: Path = typer.Option(..., "--model", help="Trained joblib model."),
+    label_column: str = typer.Option(
+        "sentiment", help="Ground-truth column name."
+    ),
+    reports_dir: Path = typer.Option(
+        Path("reports"), help="Where metric CSVs go."
+    ),
+    name: str | None = typer.Option(None, help="Run name prefix."),
+    error_examples: int = typer.Option(
+        5, help="FP/FN examples per class to save."
+    ),
+) -> None:
+    """Evaluate a single-label classifier and save metric tables."""
+    _run_single_label_evaluation(
+        input_path=input_path,
+        model=model,
+        label_column=label_column,
+        reports_dir=reports_dir,
+        name=name,
+        error_examples=error_examples,
+    )
+
+
+@evaluate_app.command("priority")
+def evaluate_priority(
+    input_path: Path = typer.Argument(..., help="Labelled test CSV."),
+    model: Path = typer.Option(..., "--model", help="Trained joblib model."),
+    label_column: str = typer.Option(
+        "priority", help="Ground-truth column name."
+    ),
+    reports_dir: Path = typer.Option(
+        Path("reports"), help="Where metric CSVs go."
+    ),
+    name: str | None = typer.Option(None, help="Run name prefix."),
+    error_examples: int = typer.Option(
+        5, help="FP/FN examples per class to save."
+    ),
+) -> None:
+    """Evaluate a priority classifier and save metric tables."""
+    _run_single_label_evaluation(
+        input_path=input_path,
+        model=model,
+        label_column=label_column,
+        reports_dir=reports_dir,
+        name=name,
+        error_examples=error_examples,
+    )
 
 
 @evaluate_app.command("aspects")
@@ -522,6 +595,11 @@ def predict(
     thresholds: Path | None = typer.Option(
         None, "--thresholds", help="Optional per-aspect thresholds JSON."
     ),
+    priority_model: Path | None = typer.Option(
+        None,
+        "--priority-model",
+        help="Optional joblib priority model. Falls back to the weak rule when omitted.",
+    ),
     text_column: str = typer.Option(
         "review_text", help="Input column containing the text."
     ),
@@ -536,6 +614,8 @@ def predict(
         raise typer.BadParameter(f"Missing sentiment model: {sentiment_model}")
     if not aspect_model.exists():
         raise typer.BadParameter(f"Missing aspect model: {aspect_model}")
+    if priority_model is not None and not priority_model.exists():
+        raise typer.BadParameter(f"Missing priority model: {priority_model}")
 
     data = pd.read_csv(input_path)
     if text_column not in data.columns:
@@ -543,6 +623,7 @@ def predict(
 
     sentiment_pipeline = joblib.load(sentiment_model)
     aspect_pipeline = joblib.load(aspect_model)
+    priority_pipeline = joblib.load(priority_model) if priority_model is not None else None
     threshold_array = (
         load_thresholds_json(thresholds) if thresholds is not None else None
     )
@@ -554,6 +635,7 @@ def predict(
         aspect_model=aspect_pipeline,
         aspect_thresholds=threshold_array,
         ratings=ratings,
+        priority_model=priority_pipeline,
     )
 
     output.parent.mkdir(parents=True, exist_ok=True)

@@ -5,10 +5,11 @@ aspect classifier into a single end-to-end prediction step that returns
 all four supervised label types (aspects, sentiment, priority,
 recommended action).
 
-Priority and recommended action are derived from the predicted aspect
-and sentiment columns using the same weak-supervision rules used to
-generate training labels. Once a model exists for priority or action,
-this module can be extended to call them instead.
+Priority is produced either by a trained classifier (when a
+``priority_model`` is provided) or by the same weak-supervision rule
+used to generate training labels. Recommended action is always derived
+from the predicted sentiment and aspects via the weak rule; once a model
+exists for action, this module can be extended to call it too.
 """
 
 from __future__ import annotations
@@ -63,6 +64,7 @@ def predict_feedback(
     aspect_model: Pipeline,
     aspect_thresholds: np.ndarray | None = None,
     ratings: Sequence[int | None] | pd.Series | None = None,
+    priority_model: Pipeline | None = None,
     return_probabilities: bool = False,
 ) -> PredictionBundle:
     """Run sentiment and aspect prediction, then derive priority and action.
@@ -78,6 +80,10 @@ def predict_feedback(
         ratings: Optional 1-5 ratings used by the priority rule. When
             omitted, priority is derived from sentiment plus aspect
             count without rating signal.
+        priority_model: Optional fitted priority classifier. When
+            provided, priority is taken from the model. When omitted,
+            priority is derived from the weak rule on
+            ``(sentiment, rating, aspect_count)``.
         return_probabilities: When ``True``, also returns the raw
             aspect probability matrix in the bundle.
 
@@ -115,7 +121,11 @@ def predict_feedback(
     elif "rating" not in frame.columns:
         frame["rating"] = pd.NA
 
-    with_priority = apply_priority_labels(frame)
+    if priority_model is None:
+        with_priority = apply_priority_labels(frame)
+    else:
+        priority_predictions = [str(label) for label in priority_model.predict(text_list)]
+        with_priority = frame.assign(priority=priority_predictions)
     with_action = apply_action_labels(with_priority)
 
     return PredictionBundle(

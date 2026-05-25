@@ -224,19 +224,26 @@ feedback-intelligence train sentiment data/processed/yelp_train.csv \
     models/yelp_sentiment.joblib
 feedback-intelligence train aspects data/processed/yelp_train.csv \
     models/yelp_aspects.joblib
+feedback-intelligence train priority data/processed/yelp_train.csv \
+    models/yelp_priority.joblib
 feedback-intelligence evaluate sentiment data/processed/yelp_test.csv \
     --model models/yelp_sentiment.joblib --name yelp_sentiment
 feedback-intelligence evaluate aspects data/processed/yelp_test.csv \
     --model models/yelp_aspects.joblib --name yelp_aspects
+feedback-intelligence evaluate priority data/processed/yelp_test.csv \
+    --model models/yelp_priority.joblib --name yelp_priority
 feedback-intelligence dashboard data/labels/yelp_weakly_labeled.csv
 feedback-intelligence predict data/processed/yelp_test.csv \
     --sentiment-model models/yelp_sentiment.joblib \
     --aspect-model models/yelp_aspects.joblib \
+    --priority-model models/yelp_priority.joblib \
     --output data/processed/yelp_predictions.csv
 ```
 
 `predict` returns aspects + sentiment + priority + recommended action
 for each row — the same four-label schema used during training.
+When `--priority-model` is omitted, priority falls back to the weak
+rule on `(sentiment, rating, aspect_count)`.
 
 ## Quick start
 
@@ -323,6 +330,23 @@ weak-supervised by the keyword + rating rules.
 | precision_macro | 0.359 |
 | recall_macro    | 0.302 |
 | f1_macro        | 0.316 |
+
+**Priority (4 classes — low / medium / high / critical)**
+
+| metric          | value |
+|-----------------|------:|
+| accuracy        | 0.570 |
+| precision_macro | 0.544 |
+| recall_macro    | 0.529 |
+| f1_macro        | 0.536 |
+
+Per-class F1 ranges from 0.43 (critical, 25 support) to 0.68 (low, 128
+support); macro F1 is higher than for sentiment because the priority
+distribution is less skewed. The classifier sees text only, while the
+weak rule that produced the labels also reads the rating and aspect
+count — so this is the classifier learning to recover the rule's
+output from words alone. Use it as a text-only check on the rule, not
+a replacement.
 
 **Version 2 — Sentence embeddings (`all-MiniLM-L6-v2`) + logistic regression**
 
