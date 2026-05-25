@@ -24,7 +24,7 @@
 - [x] Define sentiment taxonomy (`docs/LABEL_SCHEMA.md`).
 - [x] Define priority rules (`weak_labels.priority_from_row`).
 - [x] Define recommended action labels (`weak_labels.ASPECT_TO_ACTION`).
-- [ ] Create manual labelling guidelines.
+- [x] Create manual labelling guidelines (`docs/LABELING_GUIDELINES.md`).
 - [x] Build a small labelled seed dataset (weak-supervision pipeline).
 
 ## Stage 4 — Baseline supervised models
@@ -57,7 +57,7 @@
 ## Stage 7 — Advanced models
 
 - [x] Add sentence embeddings (`models/embeddings.py` + optional `embeddings` poetry group).
-- [ ] Add transformer-based classifier.
+- [x] Add transformer-based classifier (`feedback-intelligence train transformer-sentiment`).
 - [x] Add multi-task model (`feedback-intelligence train multitask`).
 - [x] Compare transformer model against classical baseline (sentence-embedding vs TF-IDF in `docs/MODEL_CARDS.md`).
 - [x] Add model cards and limitations (`docs/MODEL_CARDS.md`).
@@ -69,4 +69,4 @@
 - [x] Add CLI (`feedback-intelligence` Typer app with sub-commands).
 - [x] Add data validation (`data/validate.py` + schema checks in loader).
 - [x] Add CI workflow (`.github/workflows/ci.yml`).
-- [ ] Add documentation site.
+- [x] Add documentation site (`mkdocs.yml` + `docs/`, built in CI).

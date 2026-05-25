@@ -28,7 +28,9 @@ the ``feedback-intelligence`` console script exposes the full workflow:
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import joblib
 import pandas as pd
@@ -85,6 +87,11 @@ from feedback_intelligence.models.predict import (
 from feedback_intelligence.models.priority import (
     PriorityClassificationConfig,
     train_priority_classifier,
+)
+from feedback_intelligence.models.transformer_sentiment import (
+    TransformerSentimentClassifier,
+    TransformerSentimentConfig,
+    train_transformer_sentiment_model,
 )
 from feedback_intelligence.preprocessing.labels import aspect_columns
 from feedback_intelligence.preprocessing.weak_labels import apply_weak_labels
@@ -293,6 +300,46 @@ def train_aspects(
     console.print(f"Saved aspect classifier to [green]{output_path}[/green]")
 
 
+@train_app.command("transformer-sentiment")
+def train_transformer_sentiment(
+    input_path: Path = typer.Argument(..., help="Labelled CSV."),
+    output_dir: Path = typer.Argument(
+        ..., help="Directory to save the fine-tuned model + tokenizer."
+    ),
+    model_name: str = typer.Option(
+        "distilbert-base-uncased", help="HuggingFace model id."
+    ),
+    epochs: int = typer.Option(2, help="Training epochs."),
+    batch_size: int = typer.Option(16, help="Per-device train batch size."),
+    learning_rate: float = typer.Option(5e-5, help="AdamW learning rate."),
+    max_length: int = typer.Option(256, help="Tokenizer max length."),
+    label_column: str = typer.Option("sentiment", help="Target column name."),
+) -> None:
+    """Fine-tune a transformer sentiment classifier (Version 3)."""
+    if not input_path.exists():
+        raise typer.BadParameter(f"Missing input dataset: {input_path}")
+
+    data = pd.read_csv(input_path)
+    config = TransformerSentimentConfig(
+        text_column="review_text",
+        label_column=label_column,
+        model_name=model_name,
+        epochs=epochs,
+        batch_size=batch_size,
+        learning_rate=learning_rate,
+        max_length=max_length,
+    )
+    console.print(
+        f"Fine-tuning [bold]{model_name}[/bold] on {len(data):,} rows "
+        f"for {epochs} epoch(s)..."
+    )
+    model = train_transformer_sentiment_model(data, config)
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+    model.save(output_dir)
+    console.print(f"Saved transformer model to [green]{output_dir}[/green]")
+
+
 @train_app.command("embed-sentiment")
 def train_embed_sentiment(
     input_path: Path = typer.Argument(..., help="Labelled CSV."),
@@ -355,6 +402,7 @@ def _run_single_label_evaluation(
     reports_dir: Path,
     name: str | None,
     error_examples: int,
+    model_loader: Callable[[Path], Any] = joblib.load,
 ) -> None:
     """Shared body for single-label evaluation commands (sentiment, priority)."""
     if not input_path.exists():
@@ -365,7 +413,7 @@ def _run_single_label_evaluation(
     data = pd.read_csv(input_path)
     if label_column not in data.columns:
         raise typer.BadParameter(f"Missing label column: {label_column}")
-    fitted = joblib.load(model)
+    fitted = model_loader(model)
     predictions = list(fitted.predict(data["review_text"].astype(str)))
 
     metrics = evaluate_single_label_classification(data[label_column], predictions)
@@ -490,6 +538,35 @@ def evaluate_priority(
         reports_dir=reports_dir,
         name=name,
         error_examples=error_examples,
+    )
+
+
+@evaluate_app.command("transformer-sentiment")
+def evaluate_transformer_sentiment(
+    input_path: Path = typer.Argument(..., help="Labelled test CSV."),
+    model: Path = typer.Option(
+        ..., "--model", help="Directory of a saved transformer model."
+    ),
+    label_column: str = typer.Option(
+        "sentiment", help="Ground-truth column name."
+    ),
+    reports_dir: Path = typer.Option(
+        Path("reports"), help="Where metric CSVs go."
+    ),
+    name: str | None = typer.Option(None, help="Run name prefix."),
+    error_examples: int = typer.Option(
+        5, help="FP/FN examples per class to save."
+    ),
+) -> None:
+    """Evaluate a fine-tuned transformer sentiment classifier."""
+    _run_single_label_evaluation(
+        input_path=input_path,
+        model=model,
+        label_column=label_column,
+        reports_dir=reports_dir,
+        name=name,
+        error_examples=error_examples,
+        model_loader=TransformerSentimentClassifier.load,
     )
 
 

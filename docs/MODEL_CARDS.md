@@ -165,6 +165,45 @@ The training and evaluation pipeline is fully reproducible via the
 
 ---
 
+## Fine-tuned Transformer — Sentiment (Version 3)
+
+| Field | Value |
+|---|---|
+| Module | `feedback_intelligence.models.transformer_sentiment` |
+| CLI command | `feedback-intelligence train transformer-sentiment` |
+| Task | Single-label classification (sentiment) |
+| Base model | `distilbert-base-uncased` (configurable) |
+| Estimator | `AutoModelForSequenceClassification` fine-tuned via HuggingFace `Trainer` |
+| Optional install | `poetry install --with transformer` |
+| Training data | Same 1600 / 400 Yelp split as the TF-IDF baseline |
+| Persistence | Directory containing the HF model + tokenizer + a `label_map.json` sidecar |
+
+**Test metrics**
+
+Not measured. The environment used to publish the earlier baselines
+has a broken `torch` install (`c10.dll` initialization error on
+Windows). The CLI and tests run without torch via an injected
+backend; the metric table will be filled in once the model is
+retrained in a working environment.
+
+**Strengths**
+
+- Genuinely uses subword tokenisation and a learned text encoder, so
+  it can pick up paraphrases, sarcasm cues, and synonyms that escape
+  both TF-IDF and frozen sentence embeddings.
+- Backend Protocol means swapping `distilbert` for another HF model
+  is one CLI flag — no code changes.
+
+**Limitations**
+
+- Heavy: `torch` + `transformers` are large installs and fine-tuning
+  is slow without a GPU.
+- Single artifact is a directory (~250MB for distilbert), not a small
+  joblib file.
+- No metrics yet — see above.
+
+---
+
 ## Cross-cutting notes
 
 - All four classifiers are trained on weak labels derived from rating
@@ -176,8 +215,14 @@ The training and evaluation pipeline is fully reproducible via the
   not retrain or re-evaluate the models. Reported numbers come from a
   manual local run and are stable as long as the random seed and
   dataset slice are kept (`--random-state 42`, `--n-samples 2000`).
-- Stage 7 has two further milestones not yet shipped: a fine-tuned
-  transformer baseline and a multi-task model (single network
-  predicting aspects + sentiment + priority + action). Both are
-  expected to overtake the embeddings model once a moderately larger
-  labelled corpus is available.
+- The multi-task model (`feedback-intelligence train multitask`)
+  shares one TF-IDF encoder across four heads (sentiment, priority,
+  recommended action, aspects). Per-task numbers match the
+  single-task baselines within ±0.005 on the same 1600/400 split — see
+  the README "Multi-task model" section for the table. Use it when
+  you want a single deploy artifact and one transform per inference.
+- The fine-tuned transformer baseline (Version 3) is wired end-to-end
+  but its metrics on Yelp are not yet published — running it needs a
+  working `torch` install. The card above describes the model and
+  CLI; rerun `feedback-intelligence evaluate transformer-sentiment`
+  in a torch-capable environment to fill in the numbers.

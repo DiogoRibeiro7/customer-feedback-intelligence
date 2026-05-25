@@ -35,6 +35,21 @@ optional = true
 [tool.poetry.group.embeddings.dependencies]
 sentence-transformers = ">=3.0,<6.0"
 
+[tool.poetry.group.transformer]
+optional = true
+
+[tool.poetry.group.transformer.dependencies]
+transformers = ">=4.40,<6.0"
+torch = ">=2.0,<3.0"
+accelerate = ">=0.30,<2.0"
+
+[tool.poetry.group.docs]
+optional = true
+
+[tool.poetry.group.docs.dependencies]
+mkdocs = ">=1.6,<2.0"
+mkdocs-material = ">=9.5,<10.0"
+
 [tool.poetry.scripts]
 feedback-intelligence = "feedback_intelligence.cli:main"
 

@@ -32,6 +32,9 @@ data/labels/*
 /reports/
 /outputs/
 
+# mkdocs build output
+/site/
+
 # OS
 .DS_Store
 Thumbs.db

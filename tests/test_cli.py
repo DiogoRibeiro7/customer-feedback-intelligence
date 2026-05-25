@@ -6,6 +6,7 @@ from pathlib import Path
 
 import joblib
 import pandas as pd
+import pytest
 from typer.testing import CliRunner
 
 from feedback_intelligence.cli import app
@@ -155,6 +156,66 @@ def _multitask_training_frame() -> pd.DataFrame:
             frame[column] = 0
     frame[aspect_columns_] = frame[aspect_columns_].fillna(0).astype(int)
     return frame
+
+
+def test_cli_train_and_evaluate_transformer_sentiment_round_trip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Round-trip the transformer CLI using the mock backend from the unit tests."""
+    from test_transformer_sentiment import _backend_factory
+
+    monkeypatch.setattr(
+        "feedback_intelligence.models.transformer_sentiment._default_backend_factory",
+        _backend_factory,
+    )
+
+    train = pd.DataFrame(
+        [
+            {"review_text": "loved it, fantastic", "sentiment": "positive"},
+            {"review_text": "great product, no issues", "sentiment": "positive"},
+            {"review_text": "the package was crushed", "sentiment": "negative"},
+            {"review_text": "delivery was slow and terrible", "sentiment": "negative"},
+        ]
+    )
+    train_path = tmp_path / "xfmr_train.csv"
+    train.to_csv(train_path, index=False)
+    test_path = tmp_path / "xfmr_test.csv"
+    train.to_csv(test_path, index=False)
+
+    model_dir = tmp_path / "xfmr_model"
+    reports_dir = tmp_path / "reports"
+
+    runner = CliRunner()
+    train_result = runner.invoke(
+        app,
+        [
+            "train",
+            "transformer-sentiment",
+            str(train_path),
+            str(model_dir),
+            "--epochs",
+            "1",
+        ],
+    )
+    assert train_result.exit_code == 0, train_result.stdout
+    assert (model_dir / "label_map.json").exists()
+
+    evaluate_result = runner.invoke(
+        app,
+        [
+            "evaluate",
+            "transformer-sentiment",
+            str(test_path),
+            "--model",
+            str(model_dir),
+            "--reports-dir",
+            str(reports_dir),
+            "--name",
+            "test_xfmr",
+        ],
+    )
+    assert evaluate_result.exit_code == 0, evaluate_result.stdout
+    assert (reports_dir / "test_xfmr_aggregate.csv").exists()
 
 
 def test_cli_train_and_evaluate_multitask_round_trip(tmp_path: Path) -> None:

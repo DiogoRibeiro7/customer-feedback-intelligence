@@ -183,6 +183,14 @@ This project uses Poetry.
 poetry install --with dev
 ```
 
+Optional heavyweight groups:
+
+```bash
+poetry install --with embeddings    # sentence-transformers (Version 2)
+poetry install --with transformer   # transformers + torch (Version 3)
+poetry install --with docs          # mkdocs + mkdocs-material
+```
+
 Activate the environment:
 
 ```bash
@@ -206,6 +214,19 @@ Run type checking:
 ```bash
 poetry run mypy src
 ```
+
+Build and serve the documentation site locally:
+
+```bash
+poetry install --with docs
+poetry run mkdocs serve   # http://127.0.0.1:8000
+poetry run mkdocs build   # static output in site/
+```
+
+The site bundles [`docs/`](docs/) — the label schema, labelling
+guidelines, model cards, and roadmap — into a navigable site. CI
+builds it on every push via `mkdocs build --strict`, so broken
+internal links fail the build.
 
 ## Command-line interface
 
@@ -313,7 +334,9 @@ poetry run python scripts/evaluate_model.py \
 The Amazon Polarity dataset is available with `--source amazon`. Weak
 labels are transparent rules defined in
 `src/feedback_intelligence/preprocessing/weak_labels.py` and can be
-audited or replaced.
+audited or replaced. To produce human gold labels that stay
+comparable with the weak rules, follow
+[`docs/LABELING_GUIDELINES.md`](docs/LABELING_GUIDELINES.md).
 
 ## Results
 
@@ -433,6 +456,37 @@ durability, and documentation, so those labels have very low support
 and the keyword rules are not enough on their own. Switching to a
 product-review dataset (Amazon) or extending the keyword lists will
 move the macro number.
+
+**Version 3 — Fine-tuned transformer**
+
+A `distilbert-base-uncased` head fine-tuned via the HuggingFace
+`Trainer` API for sentiment. The transformer module
+([`models/transformer_sentiment.py`](src/feedback_intelligence/models/transformer_sentiment.py))
+isolates ``transformers`` + ``torch`` behind a backend Protocol, so:
+
+- the public `TransformerSentimentClassifier` interface looks
+  identical to the other classifiers (`.fit(data)`, `.predict(texts)`,
+  `.save(dir)`, `.load(dir)`);
+- unit tests inject a deterministic majority-class backend and run
+  without torch installed;
+- the optional dependency group only matters at real training time.
+
+```bash
+poetry install --with transformer
+feedback-intelligence train transformer-sentiment \
+    data/processed/yelp_train.csv models/yelp_xfmr_sentiment \
+    --epochs 2
+feedback-intelligence evaluate transformer-sentiment \
+    data/processed/yelp_test.csv \
+    --model models/yelp_xfmr_sentiment --name yelp_xfmr
+```
+
+No metric table is published here yet because training a real
+transformer needs a working `torch` install (the environment used to
+ship the earlier baselines has a broken `c10.dll`). Run the two
+commands above on a machine with PyTorch and the numbers slot straight
+into the same `reports/` layout the TF-IDF and embedding baselines
+produce.
 
 ### Confusion analysis
 

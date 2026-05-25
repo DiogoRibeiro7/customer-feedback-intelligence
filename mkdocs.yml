@@ -1,0 +1,59 @@
+site_name: Customer Feedback Intelligence
+site_description: Supervised learning project for turning customer reviews into actionable product improvement signals.
+site_url: https://example.com/customer-feedback-intelligence
+repo_url: https://github.com/your-org/customer-feedback-intelligence
+edit_uri: edit/master/docs/
+
+docs_dir: docs
+site_dir: site
+
+theme:
+  name: material
+  features:
+    - navigation.instant
+    - navigation.sections
+    - navigation.indexes
+    - navigation.top
+    - search.highlight
+    - content.code.copy
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+nav:
+  - Overview: index.md
+  - Roadmap: roadmap.md
+  - Label schema: LABEL_SCHEMA.md
+  - Labelling guidelines: LABELING_GUIDELINES.md
+  - Model cards: MODEL_CARDS.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+
+plugins:
+  - search
+
+extra:
+  generator: false
