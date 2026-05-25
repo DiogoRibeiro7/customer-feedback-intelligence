@@ -226,24 +226,31 @@ feedback-intelligence train aspects data/processed/yelp_train.csv \
     models/yelp_aspects.joblib
 feedback-intelligence train priority data/processed/yelp_train.csv \
     models/yelp_priority.joblib
+feedback-intelligence train action data/processed/yelp_train.csv \
+    models/yelp_action.joblib
 feedback-intelligence evaluate sentiment data/processed/yelp_test.csv \
     --model models/yelp_sentiment.joblib --name yelp_sentiment
 feedback-intelligence evaluate aspects data/processed/yelp_test.csv \
     --model models/yelp_aspects.joblib --name yelp_aspects
 feedback-intelligence evaluate priority data/processed/yelp_test.csv \
     --model models/yelp_priority.joblib --name yelp_priority
+feedback-intelligence evaluate action data/processed/yelp_test.csv \
+    --model models/yelp_action.joblib --name yelp_action
 feedback-intelligence dashboard data/labels/yelp_weakly_labeled.csv
 feedback-intelligence predict data/processed/yelp_test.csv \
     --sentiment-model models/yelp_sentiment.joblib \
     --aspect-model models/yelp_aspects.joblib \
     --priority-model models/yelp_priority.joblib \
+    --action-model models/yelp_action.joblib \
     --output data/processed/yelp_predictions.csv
 ```
 
 `predict` returns aspects + sentiment + priority + recommended action
 for each row — the same four-label schema used during training.
-When `--priority-model` is omitted, priority falls back to the weak
-rule on `(sentiment, rating, aspect_count)`.
+When `--priority-model` or `--action-model` is omitted, that label
+falls back to the weak rule (priority uses
+`(sentiment, rating, aspect_count)`; action uses
+`(sentiment, aspects)`).
 
 ## Quick start
 
@@ -347,6 +354,23 @@ weak rule that produced the labels also reads the rating and aspect
 count — so this is the classifier learning to recover the rule's
 output from words alone. Use it as a text-only check on the rule, not
 a replacement.
+
+**Recommended action (7 classes used in this sample)**
+
+| metric          | value |
+|-----------------|------:|
+| accuracy        | 0.615 |
+| precision_macro | 0.342 |
+| recall_macro    | 0.311 |
+| f1_macro        | 0.308 |
+
+The action label is dominated by `no_action_needed` (F1 0.76, 219
+support) and `improve_support_response` (F1 0.56, 63 support); minority
+actions tied to product-specific aspects (`fix_delivery_process` 18,
+`improve_packaging` 9, `improve_quality_control` 16,
+`update_documentation` 1) collapse to F1 0 because they are too rare in
+restaurant reviews. Switching to a product-review dataset (Amazon)
+should move those numbers — same finding as the aspect task.
 
 **Version 2 — Sentence embeddings (`all-MiniLM-L6-v2`) + logistic regression**
 

@@ -5,11 +5,9 @@ aspect classifier into a single end-to-end prediction step that returns
 all four supervised label types (aspects, sentiment, priority,
 recommended action).
 
-Priority is produced either by a trained classifier (when a
-``priority_model`` is provided) or by the same weak-supervision rule
-used to generate training labels. Recommended action is always derived
-from the predicted sentiment and aspects via the weak rule; once a model
-exists for action, this module can be extended to call it too.
+Priority and recommended action are each produced either by a trained
+classifier (when ``priority_model`` / ``action_model`` is provided) or
+by the weak-supervision rule used to generate training labels.
 """
 
 from __future__ import annotations
@@ -65,6 +63,7 @@ def predict_feedback(
     aspect_thresholds: np.ndarray | None = None,
     ratings: Sequence[int | None] | pd.Series | None = None,
     priority_model: Pipeline | None = None,
+    action_model: Pipeline | None = None,
     return_probabilities: bool = False,
 ) -> PredictionBundle:
     """Run sentiment and aspect prediction, then derive priority and action.
@@ -84,6 +83,10 @@ def predict_feedback(
             provided, priority is taken from the model. When omitted,
             priority is derived from the weak rule on
             ``(sentiment, rating, aspect_count)``.
+        action_model: Optional fitted recommended-action classifier.
+            When provided, action is taken from the model. When
+            omitted, action is derived from the weak rule on
+            ``(sentiment, aspects)``.
         return_probabilities: When ``True``, also returns the raw
             aspect probability matrix in the bundle.
 
@@ -126,7 +129,12 @@ def predict_feedback(
     else:
         priority_predictions = [str(label) for label in priority_model.predict(text_list)]
         with_priority = frame.assign(priority=priority_predictions)
-    with_action = apply_action_labels(with_priority)
+
+    if action_model is None:
+        with_action = apply_action_labels(with_priority)
+    else:
+        action_predictions = [str(label) for label in action_model.predict(text_list)]
+        with_action = with_priority.assign(recommended_action=action_predictions)
 
     return PredictionBundle(
         predictions=with_action,

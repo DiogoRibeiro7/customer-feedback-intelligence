@@ -32,7 +32,7 @@
 - [x] Train TF-IDF sentiment classifier (`scripts/train_baseline.py`).
 - [x] Train TF-IDF multi-label aspect classifier (`scripts/train_multilabel_model.py`).
 - [x] Train priority classifier (`feedback-intelligence train priority`).
-- [ ] Train recommended-action classifier.
+- [x] Train recommended-action classifier (`feedback-intelligence train action`).
 - [x] Save model metrics (CSVs in `reports/`).
 - [x] Add reproducible training scripts (with `--input` / `--output` flags).
 

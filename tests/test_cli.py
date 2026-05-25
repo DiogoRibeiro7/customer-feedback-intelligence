@@ -89,6 +89,65 @@ def test_cli_help_lists_subcommands() -> None:
         assert command in output
 
 
+def _action_row(text: str, action: str) -> dict[str, str]:
+    return {"review_text": text, "recommended_action": action}
+
+
+def _action_training_frame() -> pd.DataFrame:
+    return pd.DataFrame(
+        [
+            _action_row("loved it, fantastic experience", "no_action_needed"),
+            _action_row("great product, no issues", "no_action_needed"),
+            _action_row("package was crushed and torn", "improve_packaging"),
+            _action_row("box arrived damaged, wrapping awful", "improve_packaging"),
+            _action_row(
+                "delivery was slow, tracking never updated",
+                "fix_delivery_process",
+            ),
+            _action_row("courier lost the package", "fix_delivery_process"),
+            _action_row("broken on first use, defective", "improve_quality_control"),
+            _action_row(
+                "poor quality, fell apart quickly", "improve_quality_control"
+            ),
+        ]
+    )
+
+
+def test_cli_train_and_evaluate_action_round_trip(tmp_path: Path) -> None:
+    train = _action_training_frame()
+    train_path = tmp_path / "action_train.csv"
+    train.to_csv(train_path, index=False)
+    test_path = tmp_path / "action_test.csv"
+    train.to_csv(test_path, index=False)
+
+    model_path = tmp_path / "action.joblib"
+    reports_dir = tmp_path / "reports"
+
+    runner = CliRunner()
+    train_result = runner.invoke(
+        app, ["train", "action", str(train_path), str(model_path)]
+    )
+    assert train_result.exit_code == 0, train_result.stdout
+    assert model_path.exists()
+
+    evaluate_result = runner.invoke(
+        app,
+        [
+            "evaluate",
+            "action",
+            str(test_path),
+            "--model",
+            str(model_path),
+            "--reports-dir",
+            str(reports_dir),
+            "--name",
+            "test_action",
+        ],
+    )
+    assert evaluate_result.exit_code == 0, evaluate_result.stdout
+    assert (reports_dir / "test_action_aggregate.csv").exists()
+
+
 def test_cli_train_and_evaluate_priority_round_trip(tmp_path: Path) -> None:
     train = _priority_training_frame()
     train_path = tmp_path / "priority_train.csv"

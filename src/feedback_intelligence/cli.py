@@ -52,6 +52,10 @@ from feedback_intelligence.evaluation.metrics import (
     per_label_classification_report,
     per_label_multilabel_report,
 )
+from feedback_intelligence.models.action import (
+    ActionClassificationConfig,
+    train_action_classifier,
+)
 from feedback_intelligence.models.baseline import (
     TextClassificationConfig,
     train_text_classifier,
@@ -201,6 +205,29 @@ def train_sentiment(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, output_path)
     console.print(f"Saved sentiment model to [green]{output_path}[/green]")
+
+
+@train_app.command("action")
+def train_action(
+    input_path: Path = typer.Argument(..., help="Labelled CSV."),
+    output_path: Path = typer.Argument(..., help="Where to save the model."),
+    label_column: str = typer.Option(
+        "recommended_action", help="Target column name."
+    ),
+) -> None:
+    """Train a TF-IDF + logistic regression recommended-action classifier."""
+    if not input_path.exists():
+        raise typer.BadParameter(f"Missing input dataset: {input_path}")
+
+    data = pd.read_csv(input_path)
+    config = ActionClassificationConfig(
+        text_column="review_text", label_column=label_column
+    )
+    model = train_action_classifier(data, config)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, output_path)
+    console.print(f"Saved action model to [green]{output_path}[/green]")
 
 
 @train_app.command("priority")
@@ -380,6 +407,32 @@ def evaluate_sentiment(
     ),
 ) -> None:
     """Evaluate a single-label classifier and save metric tables."""
+    _run_single_label_evaluation(
+        input_path=input_path,
+        model=model,
+        label_column=label_column,
+        reports_dir=reports_dir,
+        name=name,
+        error_examples=error_examples,
+    )
+
+
+@evaluate_app.command("action")
+def evaluate_action(
+    input_path: Path = typer.Argument(..., help="Labelled test CSV."),
+    model: Path = typer.Option(..., "--model", help="Trained joblib model."),
+    label_column: str = typer.Option(
+        "recommended_action", help="Ground-truth column name."
+    ),
+    reports_dir: Path = typer.Option(
+        Path("reports"), help="Where metric CSVs go."
+    ),
+    name: str | None = typer.Option(None, help="Run name prefix."),
+    error_examples: int = typer.Option(
+        5, help="FP/FN examples per class to save."
+    ),
+) -> None:
+    """Evaluate a recommended-action classifier and save metric tables."""
     _run_single_label_evaluation(
         input_path=input_path,
         model=model,
@@ -600,6 +653,11 @@ def predict(
         "--priority-model",
         help="Optional joblib priority model. Falls back to the weak rule when omitted.",
     ),
+    action_model: Path | None = typer.Option(
+        None,
+        "--action-model",
+        help="Optional joblib recommended-action model. Falls back to the weak rule when omitted.",
+    ),
     text_column: str = typer.Option(
         "review_text", help="Input column containing the text."
     ),
@@ -616,6 +674,8 @@ def predict(
         raise typer.BadParameter(f"Missing aspect model: {aspect_model}")
     if priority_model is not None and not priority_model.exists():
         raise typer.BadParameter(f"Missing priority model: {priority_model}")
+    if action_model is not None and not action_model.exists():
+        raise typer.BadParameter(f"Missing action model: {action_model}")
 
     data = pd.read_csv(input_path)
     if text_column not in data.columns:
@@ -624,6 +684,7 @@ def predict(
     sentiment_pipeline = joblib.load(sentiment_model)
     aspect_pipeline = joblib.load(aspect_model)
     priority_pipeline = joblib.load(priority_model) if priority_model is not None else None
+    action_pipeline = joblib.load(action_model) if action_model is not None else None
     threshold_array = (
         load_thresholds_json(thresholds) if thresholds is not None else None
     )
@@ -636,6 +697,7 @@ def predict(
         aspect_thresholds=threshold_array,
         ratings=ratings,
         priority_model=priority_pipeline,
+        action_model=action_pipeline,
     )
 
     output.parent.mkdir(parents=True, exist_ok=True)

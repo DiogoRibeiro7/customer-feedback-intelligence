@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
+from feedback_intelligence.models.action import train_action_classifier
 from feedback_intelligence.models.baseline import (
     TextClassificationConfig,
     train_text_classifier,
@@ -95,6 +96,40 @@ def test_predict_feedback_returns_full_schema() -> None:
 
     assert set(predictions["sentiment"]).issubset(set(SENTIMENT_LABELS))
     assert set(predictions["priority"]).issubset(set(PRIORITY_LABELS))
+    assert set(predictions["recommended_action"]).issubset(set(ACTION_LABELS))
+
+
+def test_predict_feedback_uses_action_model_when_provided() -> None:
+    train = _training_frame()
+    sentiment_model = train_text_classifier(
+        train,
+        TextClassificationConfig(text_column="review_text", label_column="sentiment"),
+    )
+    aspect_model = train_aspect_classifier(
+        train, MultiLabelAspectConfig(text_column="review_text")
+    )
+
+    none = "no_action_needed"
+    pack = "improve_packaging"
+    action_train = pd.DataFrame(
+        [
+            {"review_text": "loved it, fantastic", "recommended_action": none},
+            {"review_text": "great product, no issues", "recommended_action": none},
+            {"review_text": "package was crushed and torn", "recommended_action": pack},
+            {"review_text": "box arrived damaged, wrapping awful", "recommended_action": pack},
+        ]
+    )
+    action_model = train_action_classifier(action_train)
+
+    bundle = predict_feedback(
+        ["the package was crushed and torn", "loved every minute of it"],
+        sentiment_model=sentiment_model,
+        aspect_model=aspect_model,
+        action_model=action_model,
+        ratings=[1, 5],
+    )
+
+    predictions = bundle.predictions
     assert set(predictions["recommended_action"]).issubset(set(ACTION_LABELS))
 
 
