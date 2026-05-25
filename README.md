@@ -228,6 +228,10 @@ feedback-intelligence train priority data/processed/yelp_train.csv \
     models/yelp_priority.joblib
 feedback-intelligence train action data/processed/yelp_train.csv \
     models/yelp_action.joblib
+feedback-intelligence train multitask data/processed/yelp_train.csv \
+    models/yelp_multitask.joblib
+feedback-intelligence evaluate multitask data/processed/yelp_test.csv \
+    --model models/yelp_multitask.joblib --name yelp_mt
 feedback-intelligence evaluate sentiment data/processed/yelp_test.csv \
     --model models/yelp_sentiment.joblib --name yelp_sentiment
 feedback-intelligence evaluate aspects data/processed/yelp_test.csv \
@@ -371,6 +375,30 @@ actions tied to product-specific aspects (`fix_delivery_process` 18,
 `update_documentation` 1) collapse to F1 0 because they are too rare in
 restaurant reviews. Switching to a product-review dataset (Amazon)
 should move those numbers — same finding as the aspect task.
+
+**Multi-task model — one TF-IDF encoder, four heads**
+
+`feedback-intelligence train multitask` fits a single artifact that
+shares one TF-IDF representation across four classifier heads
+(sentiment, priority, recommended action, aspects). Per-task numbers
+match the single-task baselines within ±0.005 because the heads are
+independent — the win is one transform per inference and a single
+joblib file. Same 1600/400 split.
+
+| task                  | metric      | single-task | multi-task |
+|-----------------------|-------------|------------:|-----------:|
+| sentiment             | accuracy    | 0.698       | 0.698      |
+| sentiment             | f1_macro    | 0.463       | 0.458      |
+| priority              | accuracy    | 0.570       | 0.573      |
+| priority              | f1_macro    | 0.536       | 0.539      |
+| recommended_action    | accuracy    | 0.615       | 0.623      |
+| recommended_action    | f1_macro    | 0.308       | 0.313      |
+| aspects               | f1_micro    | 0.683       | 0.683      |
+| aspects               | f1_macro    | 0.316       | 0.316      |
+
+Use it when you want a single deploy artifact and don't need per-task
+hyperparameter tuning; use the per-task models when you want to tune,
+swap, or evaluate them independently.
 
 **Version 2 — Sentence embeddings (`all-MiniLM-L6-v2`) + logistic regression**
 

@@ -89,6 +89,115 @@ def test_cli_help_lists_subcommands() -> None:
         assert command in output
 
 
+def _multitask_training_frame() -> pd.DataFrame:
+    rows = [
+        {
+            "review_text": "loved it, fantastic product, top quality",
+            "sentiment": "positive",
+            "priority": "low",
+            "recommended_action": "no_action_needed",
+            "aspect_product_quality": 1,
+        },
+        {
+            "review_text": "great experience, no issues at all",
+            "sentiment": "positive",
+            "priority": "low",
+            "recommended_action": "no_action_needed",
+            "aspect_product_quality": 1,
+        },
+        {
+            "review_text": "package was crushed and torn, terrible packaging",
+            "sentiment": "negative",
+            "priority": "high",
+            "recommended_action": "improve_packaging",
+            "aspect_packaging": 1,
+        },
+        {
+            "review_text": "box arrived damaged with awful wrapping",
+            "sentiment": "negative",
+            "priority": "high",
+            "recommended_action": "improve_packaging",
+            "aspect_packaging": 1,
+        },
+        {
+            "review_text": "delivery was slow and tracking never updated",
+            "sentiment": "negative",
+            "priority": "medium",
+            "recommended_action": "fix_delivery_process",
+            "aspect_delivery": 1,
+        },
+        {
+            "review_text": "courier lost the package, never arrived",
+            "sentiment": "negative",
+            "priority": "critical",
+            "recommended_action": "fix_delivery_process",
+            "aspect_delivery": 1,
+        },
+        {
+            "review_text": "average experience, nothing special",
+            "sentiment": "neutral",
+            "priority": "low",
+            "recommended_action": "no_action_needed",
+            "aspect_other": 1,
+        },
+        {
+            "review_text": "good product but slow delivery, mixed feelings",
+            "sentiment": "mixed",
+            "priority": "medium",
+            "recommended_action": "fix_delivery_process",
+            "aspect_delivery": 1,
+        },
+    ]
+    frame = pd.DataFrame(rows)
+    aspect_columns_ = [f"aspect_{aspect}" for aspect in ASPECT_LABELS]
+    for column in aspect_columns_:
+        if column not in frame.columns:
+            frame[column] = 0
+    frame[aspect_columns_] = frame[aspect_columns_].fillna(0).astype(int)
+    return frame
+
+
+def test_cli_train_and_evaluate_multitask_round_trip(tmp_path: Path) -> None:
+    train = _multitask_training_frame()
+    train_path = tmp_path / "multitask_train.csv"
+    train.to_csv(train_path, index=False)
+    test_path = tmp_path / "multitask_test.csv"
+    train.to_csv(test_path, index=False)
+
+    model_path = tmp_path / "multitask.joblib"
+    reports_dir = tmp_path / "reports"
+
+    runner = CliRunner()
+    train_result = runner.invoke(
+        app, ["train", "multitask", str(train_path), str(model_path)]
+    )
+    assert train_result.exit_code == 0, train_result.stdout
+    assert model_path.exists()
+
+    evaluate_result = runner.invoke(
+        app,
+        [
+            "evaluate",
+            "multitask",
+            str(test_path),
+            "--model",
+            str(model_path),
+            "--reports-dir",
+            str(reports_dir),
+            "--name",
+            "test_mt",
+        ],
+    )
+    assert evaluate_result.exit_code == 0, evaluate_result.stdout
+    for expected in (
+        "test_mt_sentiment_aggregate.csv",
+        "test_mt_priority_aggregate.csv",
+        "test_mt_recommended_action_aggregate.csv",
+        "test_mt_aspects_aggregate.csv",
+    ):
+        assert (reports_dir / expected).exists(), expected
+
+
 def _action_row(text: str, action: str) -> dict[str, str]:
     return {"review_text": text, "recommended_action": action}
 

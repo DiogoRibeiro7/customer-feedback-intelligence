@@ -58,7 +58,7 @@
 
 - [x] Add sentence embeddings (`models/embeddings.py` + optional `embeddings` poetry group).
 - [ ] Add transformer-based classifier.
-- [ ] Add multi-task model.
+- [x] Add multi-task model (`feedback-intelligence train multitask`).
 - [x] Compare transformer model against classical baseline (sentence-embedding vs TF-IDF in `docs/MODEL_CARDS.md`).
 - [x] Add model cards and limitations (`docs/MODEL_CARDS.md`).
 

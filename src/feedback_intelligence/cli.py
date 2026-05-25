@@ -73,6 +73,11 @@ from feedback_intelligence.models.multilabel import (
     train_aspect_classifier,
     tune_label_thresholds,
 )
+from feedback_intelligence.models.multitask import (
+    MultiTaskConfig,
+    MultiTaskFeedbackModel,
+    train_multitask_model,
+)
 from feedback_intelligence.models.predict import (
     load_thresholds_json,
     predict_feedback,
@@ -249,6 +254,25 @@ def train_priority(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(model, output_path)
     console.print(f"Saved priority model to [green]{output_path}[/green]")
+
+
+@train_app.command("multitask")
+def train_multitask(
+    input_path: Path = typer.Argument(..., help="Labelled CSV."),
+    output_path: Path = typer.Argument(..., help="Where to save the model."),
+) -> None:
+    """Train one TF-IDF + four heads model (sentiment, priority, action, aspects)."""
+    if not input_path.exists():
+        raise typer.BadParameter(f"Missing input dataset: {input_path}")
+
+    data = pd.read_csv(input_path)
+    config = MultiTaskConfig()
+    console.print(f"Training multi-task model on {len(data):,} rows...")
+    model = train_multitask_model(data, config)
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(model, output_path)
+    console.print(f"Saved multi-task model to [green]{output_path}[/green]")
 
 
 @train_app.command("aspects")
@@ -467,6 +491,92 @@ def evaluate_priority(
         name=name,
         error_examples=error_examples,
     )
+
+
+@evaluate_app.command("multitask")
+def evaluate_multitask(
+    input_path: Path = typer.Argument(..., help="Labelled test CSV."),
+    model: Path = typer.Option(..., "--model", help="Multi-task joblib model."),
+    reports_dir: Path = typer.Option(
+        Path("reports"), help="Where metric CSVs go."
+    ),
+    name: str | None = typer.Option(None, help="Run name prefix."),
+) -> None:
+    """Evaluate a multi-task model and write per-task metric tables."""
+    if not input_path.exists():
+        raise typer.BadParameter(f"Missing input dataset: {input_path}")
+    if not model.exists():
+        raise typer.BadParameter(f"Missing model: {model}")
+
+    data = pd.read_csv(input_path)
+    fitted: MultiTaskFeedbackModel = joblib.load(model)
+    predictions = fitted.predict(data["review_text"].astype(str))
+
+    prefix = f"{name}_" if name else ""
+    reports_dir.mkdir(parents=True, exist_ok=True)
+
+    for task_column in ("sentiment", "priority", "recommended_action"):
+        if task_column not in data.columns:
+            console.print(
+                f"[yellow]skip {task_column}: missing ground truth column[/yellow]"
+            )
+            continue
+        task_predictions = predictions[task_column].tolist()
+        metrics = evaluate_single_label_classification(
+            data[task_column], task_predictions
+        )
+        per_label = per_label_classification_report(
+            data[task_column], task_predictions
+        )
+        console.print(
+            f"{task_column}: accuracy={metrics.accuracy:.3f}  "
+            f"f1_macro={metrics.f1_macro:.3f}"
+        )
+        pd.DataFrame(
+            [
+                {"metric": "accuracy", "value": metrics.accuracy},
+                {"metric": "precision_macro", "value": metrics.precision_macro},
+                {"metric": "recall_macro", "value": metrics.recall_macro},
+                {"metric": "f1_macro", "value": metrics.f1_macro},
+            ]
+        ).to_csv(reports_dir / f"{prefix}{task_column}_aggregate.csv", index=False)
+        per_label.to_csv(
+            reports_dir / f"{prefix}{task_column}_per_label.csv", index=False
+        )
+
+    aspect_cols = aspect_columns()
+    if all(column in data.columns for column in aspect_cols):
+        y_true = data[aspect_cols].astype(int).to_numpy()
+        y_pred = predictions[aspect_cols].astype(int).to_numpy()
+        label_names = [column.removeprefix("aspect_") for column in aspect_cols]
+        aspect_metrics = evaluate_multilabel_classification(y_true, y_pred)
+        aspect_per_label = per_label_multilabel_report(
+            y_true, y_pred, label_names=label_names
+        )
+        console.print(
+            f"aspects: subset_accuracy={aspect_metrics.subset_accuracy:.3f}  "
+            f"f1_micro={aspect_metrics.f1_micro:.3f}  "
+            f"f1_macro={aspect_metrics.f1_macro:.3f}"
+        )
+        pd.DataFrame(
+            [
+                {"metric": "subset_accuracy", "value": aspect_metrics.subset_accuracy},
+                {"metric": "hamming_loss", "value": aspect_metrics.hamming_loss},
+                {"metric": "precision_micro", "value": aspect_metrics.precision_micro},
+                {"metric": "recall_micro", "value": aspect_metrics.recall_micro},
+                {"metric": "f1_micro", "value": aspect_metrics.f1_micro},
+                {"metric": "precision_macro", "value": aspect_metrics.precision_macro},
+                {"metric": "recall_macro", "value": aspect_metrics.recall_macro},
+                {"metric": "f1_macro", "value": aspect_metrics.f1_macro},
+            ]
+        ).to_csv(reports_dir / f"{prefix}aspects_aggregate.csv", index=False)
+        aspect_per_label.to_csv(
+            reports_dir / f"{prefix}aspects_per_label.csv", index=False
+        )
+    else:
+        console.print("[yellow]skip aspects: missing aspect_* columns[/yellow]")
+
+    console.print(f"Wrote metrics to [green]{reports_dir}[/green]")
 
 
 @evaluate_app.command("aspects")
