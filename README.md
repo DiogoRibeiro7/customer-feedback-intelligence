@@ -507,7 +507,12 @@ Yelp restaurant reviews under-represent aspects like packaging,
 durability, and documentation, so those labels have very low support
 and the keyword rules are not enough on their own. Switching to a
 product-review dataset (Amazon) or extending the keyword lists will
-move the macro number.
+move the macro number — the
+[cross-dataset comparison](#cross-dataset-comparison--amazon-polarity-vs-yelp)
+above confirms this for the TF-IDF baselines.
+
+Version 2 numbers on Amazon are pending the same `torch` install fix
+that blocks the Version 3 baseline.
 
 **Version 3 — Fine-tuned transformer**
 
@@ -562,13 +567,27 @@ under `reports/yelp_sentiment_errors/` for inspection.
 
 ### Threshold tuning
 
-`scripts/tune_thresholds.py` picks one decision threshold per aspect
-on a held-out portion of the train split, maximising F1. On this
-dataset the gains are negative — per-aspect supports in 320
-validation rows are too small (1-5 positives for rare aspects) for the
-tuned threshold to generalise to the test set. The infrastructure is
-in place, but real improvement needs cross-validated tuning or a
-larger dataset.
+`scripts/tune_thresholds.py` (or
+`feedback-intelligence tune-thresholds`) picks one decision threshold
+per aspect on a held-out portion of the train split, maximising F1.
+The result is dataset-dependent:
+
+| dataset | subset_acc | f1_micro | f1_macro |
+|---|---:|---:|---:|
+| Yelp default thresholds | 0.495 | 0.683 | 0.316 |
+| Yelp tuned thresholds | regression | regression | regression |
+| Amazon default thresholds | 0.632 | 0.735 | 0.461 |
+| Amazon tuned thresholds | **0.660** | **0.757** | **0.506** |
+
+On **Yelp** the gains are negative — per-aspect supports in 320
+validation rows are too small (1-5 positives for rare aspects) for
+the tuned threshold to generalise to the test set. On **Amazon** the
+gains are real: minority aspects with moderate support (customer
+support +0.30, documentation +0.14, packaging +0.10, size_fit +0.10)
+benefit from lower thresholds; well-supported aspects (price,
+returns_refunds) regress slightly. The infrastructure is in place
+either way; real improvement on Yelp would need cross-validated
+tuning or a larger sample.
 
 ### Business insights
 
