@@ -16,8 +16,10 @@ import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 from sklearn.pipeline import Pipeline
 
@@ -46,10 +48,10 @@ class PredictionBundle:
     """
 
     predictions: pd.DataFrame
-    aspect_probabilities: np.ndarray | None = None
+    aspect_probabilities: npt.NDArray[Any] | None = None
 
 
-def load_thresholds_json(path: Path) -> np.ndarray:
+def load_thresholds_json(path: Path) -> npt.NDArray[Any]:
     """Load per-aspect thresholds written by ``scripts/tune_thresholds.py``."""
     payload = json.loads(Path(path).read_text())
     return np.asarray(payload["thresholds"], dtype=float)
@@ -60,7 +62,7 @@ def predict_feedback(
     *,
     sentiment_model: Pipeline,
     aspect_model: Pipeline,
-    aspect_thresholds: np.ndarray | None = None,
+    aspect_thresholds: npt.NDArray[Any] | None = None,
     ratings: Sequence[int | None] | pd.Series | None = None,
     priority_model: Pipeline | None = None,
     action_model: Pipeline | None = None,
@@ -99,7 +101,7 @@ def predict_feedback(
 
     sentiment_predictions = list(sentiment_model.predict(text_list))
 
-    probabilities: np.ndarray | None = None
+    probabilities: npt.NDArray[Any] | None = None
     if aspect_thresholds is None:
         aspect_binary = np.asarray(aspect_model.predict(text_list))
         if return_probabilities:

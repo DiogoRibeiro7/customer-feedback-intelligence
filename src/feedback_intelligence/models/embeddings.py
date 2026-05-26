@@ -26,12 +26,13 @@ from collections.abc import Sequence
 from typing import Any, Protocol
 
 import numpy as np
+import numpy.typing as npt
 
 
 class EncoderProtocol(Protocol):
     """Minimal interface expected of a sentence encoder."""
 
-    def encode(self, sentences: Sequence[str]) -> np.ndarray: ...
+    def encode(self, sentences: Sequence[str]) -> npt.NDArray[Any]: ...
 
 
 class SentenceEmbeddingTransformer:
@@ -59,9 +60,7 @@ class SentenceEmbeddingTransformer:
         if self._encoder is not None:
             return self._encoder
         try:
-            from sentence_transformers import (  # type: ignore[import-not-found]
-                SentenceTransformer,
-            )
+            from sentence_transformers import SentenceTransformer
         except ImportError as exc:  # pragma: no cover - exercised without the dep
             raise ImportError(
                 "The 'sentence-transformers' package is required for embedding "
@@ -78,7 +77,7 @@ class SentenceEmbeddingTransformer:
         """No-op fit kept for sklearn compatibility."""
         return self
 
-    def transform(self, X: Sequence[str]) -> np.ndarray:  # noqa: N803
+    def transform(self, X: Sequence[str]) -> npt.NDArray[Any]:  # noqa: N803
         """Encode a batch of texts as a dense matrix.
 
         Args:
@@ -91,8 +90,8 @@ class SentenceEmbeddingTransformer:
         embeddings = encoder.encode(
             [str(text) for text in X],
             convert_to_numpy=True,  # type: ignore[call-arg]
-            show_progress_bar=False,  # type: ignore[call-arg]
-            normalize_embeddings=self.normalize,  # type: ignore[call-arg]
+            show_progress_bar=False,
+            normalize_embeddings=self.normalize,
         )
         return np.asarray(embeddings, dtype=np.float32)
 
@@ -100,7 +99,7 @@ class SentenceEmbeddingTransformer:
         self,
         X: Sequence[str],  # noqa: N803
         y: object = None,
-    ) -> np.ndarray:
+    ) -> npt.NDArray[Any]:
         """Convenience for sklearn pipeline contracts."""
         return self.transform(X)
 

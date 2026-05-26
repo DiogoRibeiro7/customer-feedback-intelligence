@@ -49,7 +49,11 @@ class PublicDatasetSpec:
             or polarity label. May be ``None`` if no rating exists.
         rating_offset: Value added to the source rating to obtain a 1-5
             star scale. Yelp encodes 1-5 as 0-4 in ``label``, so the
-            offset is 1.
+            offset is 1. Ignored when ``rating_mapping`` is set.
+        rating_mapping: Optional explicit map from source label to star
+            rating. Used when the offset model does not fit — e.g.
+            Amazon Polarity's ``{0, 1}`` is mapped to ``{1, 5}`` so the
+            weak-supervision sentiment rule has something to work with.
     """
 
     name: str
@@ -58,6 +62,7 @@ class PublicDatasetSpec:
     text_field: str
     rating_field: str | None
     rating_offset: int = 0
+    rating_mapping: dict[int, int] | None = None
 
 
 YELP_REVIEW_FULL = PublicDatasetSpec(
@@ -75,7 +80,7 @@ AMAZON_POLARITY = PublicDatasetSpec(
     hf_split="train",
     text_field="content",
     rating_field="label",
-    rating_offset=0,
+    rating_mapping={0: 1, 1: 5},
 )
 
 KNOWN_DATASETS: dict[str, PublicDatasetSpec] = {
@@ -87,7 +92,7 @@ KNOWN_DATASETS: dict[str, PublicDatasetSpec] = {
 def _import_load_dataset() -> object:
     """Import ``datasets.load_dataset`` with a friendly error message."""
     try:
-        from datasets import load_dataset  # type: ignore[import-not-found]
+        from datasets import load_dataset
     except ImportError as exc:  # pragma: no cover - exercised only without the dep
         raise ImportError(
             "The 'datasets' package is required to download public review datasets. "
@@ -125,7 +130,7 @@ def fetch_public_reviews(
     load_dataset = _import_load_dataset()
 
     raw = load_dataset(spec.hf_path, split=spec.hf_split)  # type: ignore[operator]
-    frame = raw.to_pandas()  # type: ignore[attr-defined]
+    frame = raw.to_pandas()
 
     if n_samples is not None and len(frame) > n_samples:
         frame = frame.sample(n=n_samples, random_state=random_state).reset_index(drop=True)
@@ -143,7 +148,11 @@ def _normalise_frame(frame: pd.DataFrame, spec: PublicDatasetSpec) -> pd.DataFra
     review_text = frame[spec.text_field].astype(str)
 
     if spec.rating_field is not None and spec.rating_field in frame.columns:
-        rating = frame[spec.rating_field].astype(int) + spec.rating_offset
+        raw_rating = frame[spec.rating_field].astype(int)
+        if spec.rating_mapping is not None:
+            rating = raw_rating.map(spec.rating_mapping).astype(int)
+        else:
+            rating = raw_rating + spec.rating_offset
     else:
         rating = pd.Series([pd.NA] * len(frame), dtype="Int64")
 

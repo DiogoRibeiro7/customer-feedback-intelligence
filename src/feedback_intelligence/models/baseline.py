@@ -94,7 +94,7 @@ def train_text_classifier(
     return model
 
 
-def predict_text_labels(model: object, texts: pd.Series | list[str]) -> list[str]:
+def predict_text_labels(model: Pipeline, texts: pd.Series | list[str]) -> list[str]:
     """Predict labels for a collection of review texts.
 
     Args:

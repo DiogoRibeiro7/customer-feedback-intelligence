@@ -399,6 +399,58 @@ actions tied to product-specific aspects (`fix_delivery_process` 18,
 restaurant reviews. Switching to a product-review dataset (Amazon)
 should move those numbers — same finding as the aspect task.
 
+### Cross-dataset comparison — Amazon Polarity vs Yelp
+
+Same 1600/400 stratified split, same TF-IDF baselines, same weak rules
+— but the source dataset is `amazon_polarity` (binary polarity remapped
+to 1-star / 5-star). This is the test of the repeating "Amazon should
+move the macro numbers" claim above.
+
+| task                | metric    | Yelp  | Amazon | Δ |
+|---------------------|-----------|------:|------:|------:|
+| sentiment           | accuracy  | 0.698 | 0.782 | +0.084 |
+| sentiment           | f1_macro  | 0.463 | **0.782** | **+0.319** |
+| aspects             | f1_micro  | 0.683 | 0.735 | +0.052 |
+| aspects             | f1_macro  | 0.316 | **0.461** | **+0.145** |
+| priority            | accuracy  | 0.570 | 0.730 | +0.160 |
+| priority            | f1_macro  | 0.536 | **0.651** | **+0.115** |
+| recommended_action  | accuracy  | 0.615 | 0.820 | +0.205 |
+| recommended_action  | f1_macro  | 0.308 | 0.358 | +0.050 |
+
+The Amazon jump on **sentiment** is the largest because Amazon Polarity
+collapses the 4-way label distribution to a clean positive/negative
+split — minority-class collapse on `neutral` / `mixed` is no longer a
+factor. The **aspect** macro gain is the cleanest validation of the
+cross-dataset hypothesis: aspects that fall to F1 = 0 on Yelp recover
+to real numbers on Amazon precisely because product reviews mention
+them:
+
+| aspect       | Yelp F1 | Amazon F1 |
+|--------------|--------:|----------:|
+| packaging    | 0.000   | 0.571 |
+| delivery     | 0.174   | 0.600 |
+| durability   | 0.000   | 0.500 |
+| documentation| 0.000   | 0.190 |
+| size_fit     | 0.250   | 0.571 |
+
+One honest regression: `customer_support` drops from 0.86 (Yelp) to
+0.22 (Amazon). Yelp restaurant reviews are full of staff / service
+talk; Amazon product reviews barely mention support, so the training
+support for that aspect shrinks to 83 rows.
+
+Reproduce with:
+
+```bash
+feedback-intelligence download amazon --n-samples 2000
+feedback-intelligence label amazon
+feedback-intelligence split data/labels/amazon_weakly_labeled.csv \
+    data/processed/amazon_train.csv data/processed/amazon_test.csv \
+    --stratify-column sentiment
+feedback-intelligence train sentiment data/processed/amazon_train.csv \
+    models/amazon_sentiment.joblib
+# ... same train / evaluate pattern as Yelp, with --name amazon_*
+```
+
 **Multi-task model — one TF-IDF encoder, four heads**
 
 `feedback-intelligence train multitask` fits a single artifact that

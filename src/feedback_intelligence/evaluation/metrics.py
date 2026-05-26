@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
@@ -91,8 +93,8 @@ def per_label_classification_report(
 
 
 def evaluate_multilabel_classification(
-    y_true: pd.DataFrame | np.ndarray,
-    y_pred: pd.DataFrame | np.ndarray,
+    y_true: pd.DataFrame | npt.NDArray[Any],
+    y_pred: pd.DataFrame | npt.NDArray[Any],
 ) -> MultiLabelMetrics:
     """Evaluate a multi-label classifier on aggregate metrics.
 
@@ -127,8 +129,8 @@ def evaluate_multilabel_classification(
 
 
 def per_label_multilabel_report(
-    y_true: pd.DataFrame | np.ndarray,
-    y_pred: pd.DataFrame | np.ndarray,
+    y_true: pd.DataFrame | npt.NDArray[Any],
+    y_pred: pd.DataFrame | npt.NDArray[Any],
     label_names: Sequence[str],
 ) -> pd.DataFrame:
     """Build a per-label precision / recall / F1 table for multi-label tasks.

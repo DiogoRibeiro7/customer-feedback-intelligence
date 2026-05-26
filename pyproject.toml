@@ -14,7 +14,7 @@ scikit-learn = "^1.5.0"
 matplotlib = "^3.9.0"
 plotly = "^5.24.0"
 pydantic = "^2.8.0"
-typer = "^0.12.0"
+typer = ">=0.15,<1.0"
 rich = "^13.7.0"
 jupyter = "^1.0.0"
 ipykernel = "^6.29.0"
@@ -69,6 +69,28 @@ ignore = ["ANN101", "ANN102"]
 python_version = "3.10"
 strict = true
 packages = ["feedback_intelligence"]
+
+[[tool.mypy.overrides]]
+module = [
+    "sklearn.*",
+    "joblib",
+    "datasets",
+    "datasets.*",
+]
+ignore_missing_imports = true
+
+# pandas-stubs types most DataFrame-returning ops as Any, which collides with
+# strict mode in modules that mostly wrap pandas. Disable the one false-positive
+# check there rather than scattering # type: ignore[no-any-return] everywhere.
+[[tool.mypy.overrides]]
+module = [
+    "feedback_intelligence.preprocessing.features",
+    "feedback_intelligence.preprocessing.weak_labels",
+    "feedback_intelligence.evaluation.error_analysis",
+    "feedback_intelligence.visualization.dashboard_data",
+    "feedback_intelligence.data.public_datasets",
+]
+disable_error_code = ["no-any-return"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

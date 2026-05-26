@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 from sklearn.metrics import confusion_matrix
 
@@ -164,7 +166,7 @@ def multilabel_error_examples(
     *,
     text_column: str,
     aspect_column: str,
-    y_pred: np.ndarray,
+    y_pred: npt.NDArray[Any],
     column_index: int,
     n_examples: int = 5,
 ) -> dict[str, pd.DataFrame]:

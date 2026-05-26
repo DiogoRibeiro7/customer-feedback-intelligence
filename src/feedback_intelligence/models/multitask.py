@@ -22,8 +22,10 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -142,7 +144,7 @@ class MultiTaskFeedbackModel:
 
     def predict_aspect_probabilities(
         self, texts: Sequence[str] | pd.Series
-    ) -> np.ndarray:
+    ) -> npt.NDArray[Any]:
         """Return the raw per-aspect probability matrix.
 
         Args:

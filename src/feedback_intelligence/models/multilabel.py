@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
+import numpy.typing as npt
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
@@ -101,7 +102,7 @@ def train_aspect_classifier(
 def predict_label_probabilities(
     model: Pipeline,
     texts: pd.Series | Sequence[str],
-) -> np.ndarray:
+) -> npt.NDArray[Any]:
     """Run ``predict_proba`` on a multilabel pipeline and return a 2-D matrix.
 
     ``OneVsRestClassifier.predict_proba`` already returns a
@@ -114,9 +115,9 @@ def predict_label_probabilities(
 
 
 def apply_thresholds(
-    probabilities: np.ndarray,
-    thresholds: Sequence[float],
-) -> np.ndarray:
+    probabilities: npt.NDArray[Any],
+    thresholds: Sequence[float] | npt.NDArray[Any],
+) -> npt.NDArray[Any]:
     """Convert a probability matrix into binary predictions per label.
 
     Args:
@@ -144,13 +145,13 @@ def apply_thresholds(
 
 
 def tune_label_thresholds(
-    y_true: np.ndarray | pd.DataFrame,
-    probabilities: np.ndarray,
+    y_true: npt.NDArray[Any] | pd.DataFrame,
+    probabilities: npt.NDArray[Any],
     *,
     threshold_grid: Sequence[float] | None = None,
     minimum_positive_support: int = 5,
     fallback_threshold: float = 0.5,
-) -> np.ndarray:
+) -> npt.NDArray[Any]:
     """Choose one decision threshold per label that maximises F1 on the input.
 
     Args:
@@ -175,10 +176,10 @@ def tune_label_thresholds(
             "y_true and probabilities must have the same shape."
         )
 
-    if threshold_grid is None:
-        threshold_grid = np.linspace(0.05, 0.95, 19)
+    grid: Sequence[float] | npt.NDArray[Any]
+    grid = np.linspace(0.05, 0.95, 19) if threshold_grid is None else threshold_grid
 
-    candidate_thresholds = np.asarray(list(threshold_grid), dtype=float)
+    candidate_thresholds = np.asarray(list(grid), dtype=float)
     n_labels = truth_array.shape[1]
     chosen = np.full(n_labels, fill_value=fallback_threshold, dtype=float)
 
