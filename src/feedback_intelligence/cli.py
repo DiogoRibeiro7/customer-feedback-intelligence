@@ -894,6 +894,44 @@ def predict(
     )
 
 
+@app.command()
+def serve(
+    host: str = typer.Option("127.0.0.1", help="Interface to bind to."),
+    port: int = typer.Option(8000, help="Port to listen on."),
+    model: Path | None = typer.Option(
+        None,
+        "--model",
+        help="Multi-task joblib model path. Defaults to FEEDBACK_MULTITASK_MODEL "
+        "or models/yelp_multitask.joblib.",
+    ),
+    reload: bool = typer.Option(False, help="Enable uvicorn auto-reload."),
+) -> None:
+    """Run the FastAPI service that wraps the multi-task model."""
+    try:
+        import uvicorn
+
+        from feedback_intelligence.serving.app import (
+            MODEL_PATH_ENV,
+        )
+    except ImportError as exc:  # pragma: no cover - exercised without the dep
+        raise typer.BadParameter(
+            "The 'serving' optional group is required. "
+            "Install it with `poetry install --with serving`."
+        ) from exc
+
+    if model is not None:
+        import os
+
+        os.environ[MODEL_PATH_ENV] = str(model)
+
+    uvicorn.run(
+        "feedback_intelligence.serving.app:app",
+        host=host,
+        port=port,
+        reload=reload,
+    )
+
+
 def main() -> None:
     """Entry point used by the console-script declaration in pyproject."""
     app()

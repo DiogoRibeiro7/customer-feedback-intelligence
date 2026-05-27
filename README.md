@@ -189,6 +189,7 @@ Optional heavyweight groups:
 poetry install --with embeddings    # sentence-transformers (Version 2)
 poetry install --with transformer   # transformers + torch (Version 3)
 poetry install --with docs          # mkdocs + mkdocs-material
+poetry install --with serving       # fastapi + uvicorn (HTTP service)
 ```
 
 Activate the environment:
@@ -227,6 +228,48 @@ The site bundles [`docs/`](docs/) — the label schema, labelling
 guidelines, model cards, and roadmap — into a navigable site. CI
 builds it on every push via `mkdocs build --strict`, so broken
 internal links fail the build.
+
+Run the model behind an HTTP service:
+
+```bash
+poetry install --with serving
+feedback-intelligence serve --model models/yelp_multitask.joblib
+# or override via env var:
+FEEDBACK_MULTITASK_MODEL=models/amazon_multitask.joblib \
+  feedback-intelligence serve --port 8080
+```
+
+The service loads the multi-task model once at startup and exposes
+two endpoints — `GET /health` for readiness and `POST /predict` for
+batch inference. The OpenAPI schema is auto-served at `/docs`.
+Predict request:
+
+```json
+{
+  "reviews": [
+    {"review_text": "the package was crushed", "rating": 1},
+    {"review_text": "loved every minute of it"}
+  ]
+}
+```
+
+Response:
+
+```json
+{
+  "predictions": [
+    {
+      "review_text": "the package was crushed",
+      "rating": 1,
+      "aspects": ["packaging"],
+      "sentiment": "negative",
+      "priority": "high",
+      "recommended_action": "improve_packaging"
+    },
+    ...
+  ]
+}
+```
 
 ## Command-line interface
 

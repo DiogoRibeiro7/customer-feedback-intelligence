@@ -226,3 +226,10 @@ retrained in a working environment.
   working `torch` install. The card above describes the model and
   CLI; rerun `feedback-intelligence evaluate transformer-sentiment`
   in a torch-capable environment to fill in the numbers.
+- The HTTP service in `feedback_intelligence.serving.app` exposes the
+  multi-task model behind FastAPI (`feedback-intelligence serve`).
+  The model loads once at startup via the FastAPI lifespan hook;
+  predictions return the same four-label schema as the rest of the
+  pipeline, with `aspects` rendered as a list of names rather than the
+  12 binary columns the model produces internally. Install with
+  `poetry install --with serving`.
