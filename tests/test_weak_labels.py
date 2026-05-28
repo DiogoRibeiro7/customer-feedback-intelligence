@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 import pytest
 
 from feedback_intelligence.preprocessing.labels import ASPECT_LABELS
 from feedback_intelligence.preprocessing.weak_labels import (
+    _escape_keyword,
     action_from_row,
     apply_keyword_aspect_labels,
     apply_priority_labels,
@@ -132,3 +135,34 @@ def test_apply_weak_labels_produces_full_schema() -> None:
     assert labelled.loc[0, "recommended_action"] != "no_action_needed"
     assert labelled.loc[1, "sentiment"] == "positive"
     assert labelled.loc[1, "recommended_action"] == "no_action_needed"
+
+
+def test_escape_keyword_handles_regex_metacharacters() -> None:
+    """Future keywords containing +, (, ), [ etc. must be matched as literals,
+    not interpreted as regex operators or character classes."""
+    cases: list[tuple[str, str, bool]] = [
+        # (keyword, text, expected_match)
+        ("c++", "love c++ programming", True),
+        ("c++", "love c programming", False),  # `+` must not repeat the prior char
+        ("(beta)", "this is (beta) software", True),
+        ("(beta)", "this is beta software", False),  # parens are literal
+        ("[fixed]", "review [fixed] item", True),
+        ("[fixed]", "review f only", False),  # not a character class
+        ("3.5mm", "3.5mm jack", True),
+        ("3.5mm", "3a5mm jack", False),  # dot is literal
+        ("plain", "this is plain text", True),
+        ("plain", "this is plainly broken", False),  # word boundary still works
+        ("damaged box", "the damaged box arrived", True),
+    ]
+    for keyword, text, expected in cases:
+        pattern = _escape_keyword(keyword)
+        compiled = re.compile(pattern)  # must not raise re.error
+        actual = bool(compiled.search(text))
+        assert actual is expected, (
+            f"keyword={keyword!r} pattern={pattern!r} text={text!r}: "
+            f"expected {expected}, got {actual}"
+        )
+
+
+def test_escape_keyword_handles_empty_string() -> None:
+    assert _escape_keyword("") == ""

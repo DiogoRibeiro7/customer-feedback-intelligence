@@ -51,6 +51,7 @@ def summarize_negative_feedback_by_aspect(
     aspect_columns = _present_aspect_columns(data, aspect_prefix)
     negative = data.loc[data[sentiment_column].astype(str).eq("negative")]
 
+    columns = ["aspect", "negative_count"]
     rows = []
     for column in aspect_columns:
         rows.append(
@@ -59,10 +60,12 @@ def summarize_negative_feedback_by_aspect(
                 "negative_count": int(negative[column].fillna(0).astype(int).sum()),
             }
         )
+    if not rows:
+        return pd.DataFrame(columns=columns)
 
-    return pd.DataFrame(rows).sort_values("negative_count", ascending=False).reset_index(
-        drop=True
-    )
+    return pd.DataFrame(rows, columns=columns).sort_values(
+        "negative_count", ascending=False
+    ).reset_index(drop=True)
 
 
 def summarize_priority_distribution(
@@ -139,6 +142,7 @@ def top_aspects_by_priority(
     mask = data[priority_column].astype(str).isin(priority_levels)
     subset = data.loc[mask]
 
+    columns = ["aspect", "count"]
     rows = [
         {
             "aspect": column.removeprefix(aspect_prefix),
@@ -146,8 +150,10 @@ def top_aspects_by_priority(
         }
         for column in aspect_columns
     ]
+    if not rows:
+        return pd.DataFrame(columns=columns)
     return (
-        pd.DataFrame(rows)
+        pd.DataFrame(rows, columns=columns)
         .sort_values("count", ascending=False)
         .head(top_k)
         .reset_index(drop=True)
@@ -289,14 +295,25 @@ def product_improvement_summary(
             }
         )
 
-    return pd.DataFrame(rows).sort_values(
+    columns = [
+        "aspect",
+        "mentions",
+        "negative_mentions",
+        "share_negative",
+        "top_priority",
+        "top_action",
+    ]
+    if not rows:
+        return pd.DataFrame(columns=columns)
+    return pd.DataFrame(rows, columns=columns).sort_values(
         ["negative_mentions", "mentions"], ascending=[False, False]
     ).reset_index(drop=True)
 
 
 def _most_common(series: pd.Series) -> str:
     """Return the most frequent non-empty value, or empty string when none."""
-    cleaned = series[series.astype(str) != ""]
+    cleaned = series.dropna()
+    cleaned = cleaned[cleaned.astype(str) != ""]
     if cleaned.empty:
         return ""
     return str(cleaned.value_counts().idxmax())

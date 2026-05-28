@@ -7,6 +7,7 @@ import pytest
 
 from feedback_intelligence.preprocessing.labels import ACTION_LABELS, PRIORITY_LABELS
 from feedback_intelligence.visualization.dashboard_data import (
+    _most_common,
     product_improvement_summary,
     representative_reviews_per_aspect,
     summarize_action_distribution,
@@ -173,3 +174,72 @@ def test_product_improvement_summary_includes_zero_mention_aspects() -> None:
     assert not docs_row.empty
     assert int(docs_row["mentions"].iloc[0]) == 0
     assert float(docs_row["share_negative"].iloc[0]) == 0.0
+
+
+def _frame_without_aspect_columns() -> pd.DataFrame:
+    """A predictions-style frame with no aspect_* columns at all.
+
+    Reflects the schema produced when a downstream consumer drops the
+    binary aspect columns and only keeps the four scalar labels.
+    """
+    return pd.DataFrame(
+        [
+            {
+                "review_text": "a",
+                "sentiment": "negative",
+                "priority": "high",
+                "recommended_action": "improve_packaging",
+            },
+            {
+                "review_text": "b",
+                "sentiment": "positive",
+                "priority": "low",
+                "recommended_action": "no_action_needed",
+            },
+        ]
+    )
+
+
+def test_summarize_negative_feedback_by_aspect_handles_no_aspect_columns() -> None:
+    summary = summarize_negative_feedback_by_aspect(_frame_without_aspect_columns())
+    assert summary.empty
+    assert list(summary.columns) == ["aspect", "negative_count"]
+
+
+def test_top_aspects_by_priority_handles_no_aspect_columns() -> None:
+    top = top_aspects_by_priority(_frame_without_aspect_columns())
+    assert top.empty
+    assert list(top.columns) == ["aspect", "count"]
+
+
+def test_product_improvement_summary_handles_no_aspect_columns() -> None:
+    summary = product_improvement_summary(_frame_without_aspect_columns())
+    assert summary.empty
+    assert list(summary.columns) == [
+        "aspect",
+        "mentions",
+        "negative_mentions",
+        "share_negative",
+        "top_priority",
+        "top_action",
+    ]
+
+
+def test_most_common_returns_empty_when_only_nan_and_empty_strings() -> None:
+    """NaN survives astype(str) (becomes 'nan'), so the original code
+    crashed when value_counts(dropna=True) saw nothing to count."""
+    assert _most_common(pd.Series([float("nan"), "", ""])) == ""
+
+
+def test_most_common_returns_empty_when_all_nan() -> None:
+    assert _most_common(pd.Series([float("nan"), float("nan")])) == ""
+
+
+def test_most_common_returns_empty_when_all_empty_strings() -> None:
+    assert _most_common(pd.Series(["", "", ""])) == ""
+
+
+def test_most_common_picks_real_value_when_one_exists() -> None:
+    assert (
+        _most_common(pd.Series(["", "high", "high", float("nan"), "low"])) == "high"
+    )

@@ -23,6 +23,7 @@ in better rules later, or replace them entirely with human labels.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping
 
 import pandas as pd
@@ -234,14 +235,34 @@ def apply_keyword_aspect_labels(
     ]
 
 
+_WORD_CHAR_RE = re.compile(r"\w")
+
+
 def _escape_keyword(keyword: str) -> str:
-    """Escape regex metacharacters and add word boundaries where useful."""
-    safe = keyword.replace("\\", r"\\").replace(".", r"\.").replace("?", r"\?")
+    """Escape regex metacharacters and add word boundaries where useful.
 
-    if " " in keyword:
-        return safe
+    The whole keyword is escaped with :func:`re.escape` so every regex
+    metacharacter (``\\``, ``.``, ``?``, ``+``, ``(``, ``)``, ``[``,
+    ``*``, etc.) is treated as a literal.
 
-    return rf"\b{safe}\b"
+    Word boundaries (``\\b``) are added only when both the first and
+    last characters of the keyword are word characters. This preserves
+    the original "match whole words only" intent for the existing
+    alphanumeric keyword list and degrades correctly for future
+    keywords that start or end with a non-word character (where
+    ``\\b`` would not actually match the position adjacent to the
+    non-word edge).
+    """
+    if not keyword:
+        return ""
+    safe = re.escape(keyword)
+    has_word_edges = (
+        _WORD_CHAR_RE.match(keyword[0]) is not None
+        and _WORD_CHAR_RE.match(keyword[-1]) is not None
+    )
+    if has_word_edges:
+        return rf"\b{safe}\b"
+    return safe
 
 
 def sentiment_from_rating_and_text(rating: float | int | None, text: str) -> str:
