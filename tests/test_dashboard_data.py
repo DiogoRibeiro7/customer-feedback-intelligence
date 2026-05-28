@@ -243,3 +243,47 @@ def test_most_common_picks_real_value_when_one_exists() -> None:
     assert (
         _most_common(pd.Series(["", "high", "high", float("nan"), "low"])) == "high"
     )
+
+
+def test_representative_reviews_per_aspect_returns_documented_columns_when_empty() -> None:
+    """Regression: when no aspect_* columns are present the helper used
+    to return ``pd.DataFrame([])`` (0 columns), so any downstream
+    ``df["aspect"]`` access raised KeyError."""
+    data = pd.DataFrame(
+        [
+            {"review_text": "a", "sentiment": "negative"},
+            {"review_text": "b", "sentiment": "positive"},
+        ]
+    )
+    out = representative_reviews_per_aspect(data)
+    assert out.empty
+    assert list(out.columns) == ["aspect", "review_text"]
+
+
+def test_product_improvement_summary_drops_nan_from_top_priority() -> None:
+    """Regression: priority column with all-NaN rows under an aspect
+    used to surface as the literal string ``'nan'`` because of an
+    upstream astype(str)."""
+    data = pd.DataFrame(
+        [
+            {
+                "review_text": "x",
+                "sentiment": "negative",
+                "priority": float("nan"),
+                "recommended_action": "improve_packaging",
+                "aspect_packaging": 1,
+            },
+            {
+                "review_text": "y",
+                "sentiment": "negative",
+                "priority": float("nan"),
+                "recommended_action": "improve_packaging",
+                "aspect_packaging": 1,
+            },
+        ]
+    )
+    summary = product_improvement_summary(data)
+    packaging = summary.loc[summary["aspect"] == "packaging"].iloc[0]
+    assert int(packaging["mentions"]) == 2
+    assert packaging["top_priority"] == ""
+    assert packaging["top_action"] == "improve_packaging"

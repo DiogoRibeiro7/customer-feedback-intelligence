@@ -226,13 +226,16 @@ def representative_reviews_per_aspect(
             pool = data.loc[data[sentiment_column].astype(str).eq(sentiment_filter)]
 
     aspect_columns = _present_aspect_columns(pool, aspect_prefix)
+    columns = ["aspect", "review_text"]
     rows = []
     for column in aspect_columns:
         aspect = column.removeprefix(aspect_prefix)
         matches = pool.loc[pool[column].fillna(0).astype(int).eq(1), text_column]
         for text in matches.head(n_examples).astype(str):
             rows.append({"aspect": aspect, "review_text": text})
-    return pd.DataFrame(rows)
+    if not rows:
+        return pd.DataFrame(columns=columns)
+    return pd.DataFrame(rows, columns=columns)
 
 
 def product_improvement_summary(
@@ -258,18 +261,22 @@ def product_improvement_summary(
     """
     aspect_columns = _present_aspect_columns(data, aspect_prefix)
 
+    # Pass the raw columns through (don't astype(str) here) so NaN
+    # survives intact to _most_common, which drops it correctly.
+    # astype(str) would turn NaN into the literal string "nan", which
+    # then leaks into the top_priority / top_action output.
     sentiment_series = (
-        data[sentiment_column].astype(str)
+        data[sentiment_column]
         if sentiment_column in data.columns
         else pd.Series([""] * len(data), index=data.index)
     )
     priority_series = (
-        data[priority_column].astype(str)
+        data[priority_column]
         if priority_column in data.columns
         else pd.Series([""] * len(data), index=data.index)
     )
     action_series = (
-        data[action_column].astype(str)
+        data[action_column]
         if action_column in data.columns
         else pd.Series([""] * len(data), index=data.index)
     )
