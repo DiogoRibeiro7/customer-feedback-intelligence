@@ -1,7 +1,7 @@
 site_name: Customer Feedback Intelligence
 site_description: Supervised learning project for turning customer reviews into actionable product improvement signals.
-site_url: https://diogoribeiro.github.io/customer-feedback-intelligence
-repo_url: https://github.com/diogoribeiro/customer-feedback-intelligence
+site_url: https://DiogoRibeiro7.github.io/customer-feedback-intelligence
+repo_url: https://github.com/DiogoRibeiro7/customer-feedback-intelligence
 edit_uri: edit/master/docs/
 
 docs_dir: docs

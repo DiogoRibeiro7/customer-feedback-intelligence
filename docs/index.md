@@ -13,7 +13,7 @@ sentiment, it predicts four labels per review:
 
 ## Where to go next
 
-- **New here?** Read the [project README on GitHub](https://github.com/diogoribeiro/customer-feedback-intelligence)
+- **New here?** Read the [project README on GitHub](https://github.com/DiogoRibeiro7/customer-feedback-intelligence)
   for the full motivation, install instructions, CLI reference, and
   results tables.
 - **Need the label definitions?** Open the
