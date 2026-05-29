@@ -6,6 +6,12 @@ The project focuses on **aspect-based feedback classification**. Instead of only
 
 The goal is to transform raw customer reviews into actionable product improvement signals.
 
+> **Live demo:** the multi-task model is served behind FastAPI on
+> Hugging Face Spaces — try it at
+> [huggingface.co/spaces/DiogoRibeiro7/customer-feedback-intelligence](https://huggingface.co/spaces/DiogoRibeiro7/customer-feedback-intelligence).
+> The Space build scaffolding (Dockerfile + Spaces README + the
+> trained joblib model) lives in [`deploy/huggingface/`](deploy/huggingface/).
+
 ## Problem statement
 
 Most customer feedback analysis stops at sentiment classification.
