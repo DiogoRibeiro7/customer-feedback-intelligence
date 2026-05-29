@@ -122,5 +122,5 @@ def test_train_multitask_model_rejects_unknown_priority() -> None:
 
 def test_train_multitask_model_missing_aspect_column_raises() -> None:
     bad = _training_frame().drop(columns=["aspect_packaging"])
-    with pytest.raises(ValueError, match="Missing required columns"):
+    with pytest.raises(ValueError, match="Missing aspect columns"):
         train_multitask_model(bad)

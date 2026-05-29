@@ -9,6 +9,8 @@ elsewhere in the project (``sentiment``, ``priority``,
 
 from __future__ import annotations
 
+from typing import Any
+
 import pandas as pd
 
 from feedback_intelligence.preprocessing.labels import (
@@ -317,7 +319,7 @@ def product_improvement_summary(
     ).reset_index(drop=True)
 
 
-def _most_common(series: pd.Series) -> str:
+def _most_common(series: pd.Series[Any]) -> str:
     """Return the most frequent non-empty value, or empty string when none."""
     cleaned = series.dropna()
     cleaned = cleaned[cleaned.astype(str) != ""]

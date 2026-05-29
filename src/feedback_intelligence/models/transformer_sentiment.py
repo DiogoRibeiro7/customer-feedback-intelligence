@@ -127,7 +127,7 @@ class TransformerSentimentClassifier:
         )
         return self
 
-    def predict(self, texts: Sequence[str] | pd.Series) -> list[str]:
+    def predict(self, texts: Sequence[str] | pd.Series[Any]) -> list[str]:
         """Predict a sentiment label per input text."""
         self._require_fitted()
         assert self._backend is not None

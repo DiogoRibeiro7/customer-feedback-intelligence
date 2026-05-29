@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import pandas as pd
 from sklearn.linear_model import LogisticRegression
@@ -161,7 +162,7 @@ def train_embedding_aspect_model(
 
 def predict_with_embeddings(
     pipeline: Pipeline,
-    texts: Sequence[str] | pd.Series,
+    texts: Sequence[str] | pd.Series[Any],
 ) -> list[str]:
     """Convenience wrapper that returns single-label predictions as strings."""
     return [str(value) for value in pipeline.predict([str(text) for text in texts])]

@@ -93,7 +93,10 @@ from feedback_intelligence.models.transformer_sentiment import (
     TransformerSentimentConfig,
     train_transformer_sentiment_model,
 )
-from feedback_intelligence.preprocessing.labels import aspect_columns
+from feedback_intelligence.preprocessing.labels import (
+    aspect_columns,
+    require_binary_aspect_columns,
+)
 from feedback_intelligence.preprocessing.weak_labels import apply_weak_labels
 from feedback_intelligence.visualization.dashboard_data import (
     product_improvement_summary,
@@ -623,6 +626,10 @@ def evaluate_multitask(
 
     aspect_cols = aspect_columns()
     if all(column in data.columns for column in aspect_cols):
+        try:
+            require_binary_aspect_columns(data, aspect_cols)
+        except ValueError as exc:
+            raise typer.BadParameter(str(exc)) from exc
         y_true = data[aspect_cols].astype(int).to_numpy()
         y_pred = predictions[aspect_cols].astype(int).to_numpy()
         label_names = [column.removeprefix("aspect_") for column in aspect_cols]
@@ -680,11 +687,10 @@ def evaluate_aspects(
     data = pd.read_csv(input_path)
     fitted = joblib.load(model)
     aspect_cols = aspect_columns()
-    missing = [column for column in aspect_cols if column not in data.columns]
-    if missing:
-        raise typer.BadParameter(
-            f"Missing aspect columns: {', '.join(missing)}"
-        )
+    try:
+        require_binary_aspect_columns(data, aspect_cols)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
 
     y_true = data[aspect_cols].astype(int).to_numpy()
     threshold_array = (
@@ -765,11 +771,10 @@ def tune_thresholds_command(
 
     data = pd.read_csv(input_path)
     aspect_cols = aspect_columns()
-    missing = [column for column in aspect_cols if column not in data.columns]
-    if missing:
-        raise typer.BadParameter(
-            f"Missing aspect columns: {', '.join(missing)}"
-        )
+    try:
+        require_binary_aspect_columns(data, aspect_cols)
+    except ValueError as exc:
+        raise typer.BadParameter(str(exc)) from exc
 
     _, validation = split_feedback_data(
         data, test_size=validation_size, random_state=random_state

@@ -45,7 +45,7 @@ class MultiLabelMetrics:
 
 
 def evaluate_single_label_classification(
-    y_true: pd.Series,
+    y_true: pd.Series[Any],
     y_pred: list[str],
 ) -> ClassificationMetrics:
     """Evaluate a single-label classifier.
@@ -66,7 +66,7 @@ def evaluate_single_label_classification(
 
 
 def per_label_classification_report(
-    y_true: pd.Series,
+    y_true: pd.Series[Any],
     y_pred: Sequence[str],
 ) -> pd.DataFrame:
     """Build a per-label precision / recall / F1 table for a single-label task."""

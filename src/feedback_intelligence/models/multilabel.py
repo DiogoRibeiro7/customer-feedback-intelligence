@@ -15,7 +15,10 @@ from sklearn.metrics import f1_score
 from sklearn.multiclass import OneVsRestClassifier
 from sklearn.pipeline import Pipeline
 
-from feedback_intelligence.preprocessing.labels import aspect_columns
+from feedback_intelligence.preprocessing.labels import (
+    aspect_columns,
+    require_binary_aspect_columns,
+)
 
 
 @dataclass(frozen=True)
@@ -82,12 +85,9 @@ def train_aspect_classifier(
     """
     cfg = config or MultiLabelAspectConfig()
     target_columns = aspect_columns(prefix=cfg.aspect_prefix)
-    required_columns = {cfg.text_column, *target_columns}
-    missing_columns = required_columns.difference(data.columns)
-
-    if missing_columns:
-        missing = ", ".join(sorted(missing_columns))
-        raise ValueError(f"Missing required columns: {missing}")
+    if cfg.text_column not in data.columns:
+        raise ValueError(f"Missing required columns: {cfg.text_column}")
+    require_binary_aspect_columns(data, target_columns)
 
     model = build_multilabel_aspect_pipeline(
         max_features=cfg.max_features,
@@ -101,7 +101,7 @@ def train_aspect_classifier(
 
 def predict_label_probabilities(
     model: Pipeline,
-    texts: pd.Series | Sequence[str],
+    texts: pd.Series[Any] | Sequence[str],
 ) -> npt.NDArray[Any]:
     """Run ``predict_proba`` on a multilabel pipeline and return a 2-D matrix.
 

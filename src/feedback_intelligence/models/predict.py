@@ -58,12 +58,12 @@ def load_thresholds_json(path: Path) -> npt.NDArray[Any]:
 
 
 def predict_feedback(
-    texts: Sequence[str] | pd.Series,
+    texts: Sequence[str] | pd.Series[Any],
     *,
     sentiment_model: Pipeline,
     aspect_model: Pipeline,
     aspect_thresholds: npt.NDArray[Any] | None = None,
-    ratings: Sequence[int | None] | pd.Series | None = None,
+    ratings: Sequence[int | None] | pd.Series[Any] | None = None,
     priority_model: Pipeline | None = None,
     action_model: Pipeline | None = None,
     return_probabilities: bool = False,

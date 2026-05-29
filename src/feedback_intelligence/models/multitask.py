@@ -36,6 +36,7 @@ from feedback_intelligence.models.priority import validate_priority_labels
 from feedback_intelligence.preprocessing.labels import (
     SENTIMENT_LABELS,
     aspect_columns,
+    require_binary_aspect_columns,
     validate_known_label,
 )
 
@@ -104,7 +105,7 @@ class MultiTaskFeedbackModel:
         )
         return self
 
-    def predict(self, texts: Sequence[str] | pd.Series) -> pd.DataFrame:
+    def predict(self, texts: Sequence[str] | pd.Series[Any]) -> pd.DataFrame:
         """Predict all four label types for a batch of texts.
 
         Args:
@@ -143,7 +144,7 @@ class MultiTaskFeedbackModel:
         return frame
 
     def predict_aspect_probabilities(
-        self, texts: Sequence[str] | pd.Series
+        self, texts: Sequence[str] | pd.Series[Any]
     ) -> npt.NDArray[Any]:
         """Return the raw per-aspect probability matrix.
 
@@ -178,18 +179,18 @@ class MultiTaskFeedbackModel:
 
     def _validate_columns(self, data: pd.DataFrame) -> None:
         aspect_cols = aspect_columns(prefix=self.config.aspect_prefix)
-        required = {
+        scalar_required = {
             self.config.text_column,
             self.config.sentiment_column,
             self.config.priority_column,
             self.config.action_column,
-            *aspect_cols,
         }
-        missing = required.difference(data.columns)
+        missing = scalar_required.difference(data.columns)
         if missing:
             raise ValueError(
                 f"Missing required columns: {', '.join(sorted(missing))}"
             )
+        require_binary_aspect_columns(data, aspect_cols)
 
     def _validate_labels(self, data: pd.DataFrame) -> None:
         for label in (

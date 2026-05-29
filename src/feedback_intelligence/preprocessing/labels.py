@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
+
+import pandas as pd
 
 ASPECT_LABELS: tuple[str, ...] = (
     "packaging",
@@ -54,6 +57,40 @@ def aspect_columns(prefix: str = "aspect_") -> list[str]:
         List of aspect column names.
     """
     return [f"{prefix}{label}" for label in ASPECT_LABELS]
+
+
+def require_binary_aspect_columns(
+    data: pd.DataFrame, aspect_column_names: Sequence[str]
+) -> None:
+    """Validate that aspect columns exist and contain no NaN values.
+
+    Aspect columns are documented as binary 0/1 indicators. Without
+    this check, a missing column raises a confusing KeyError on the
+    column access and a NaN cell raises a cryptic
+    ``TypeError: int() argument must be ... not 'NAType'`` deep
+    inside pandas when ``astype(int)`` runs.
+
+    Args:
+        data: Labelled dataset.
+        aspect_column_names: Column names expected to be binary.
+
+    Raises:
+        ValueError: When a column is missing or contains NaN.
+    """
+    missing = [
+        column for column in aspect_column_names if column not in data.columns
+    ]
+    if missing:
+        raise ValueError(f"Missing aspect columns: {', '.join(missing)}")
+
+    nan_columns = [
+        column for column in aspect_column_names if data[column].isna().any()
+    ]
+    if nan_columns:
+        raise ValueError(
+            "Aspect columns contain NaN values (expected 0/1 only): "
+            f"{', '.join(nan_columns)}"
+        )
 
 
 def validate_known_label(label: str, valid_labels: tuple[str, ...], label_type: str) -> None:
