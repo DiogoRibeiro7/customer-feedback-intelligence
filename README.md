@@ -131,49 +131,61 @@ customer-feedback-intelligence/
 │   ├── preprocessing/
 │   ├── models/
 │   ├── evaluation/
-│   └── visualization/
+│   ├── visualization/
+│   └── serving/
+│
+├── docs/
+│   ├── LABEL_SCHEMA.md
+│   ├── LABELING_GUIDELINES.md
+│   ├── MODEL_CARDS.md
+│   ├── index.md
+│   └── roadmap.md
 │
 ├── scripts/
 ├── tests/
+├── LICENSE
 ├── README.md
 ├── ROADMAP.md
+├── mkdocs.yml
 └── pyproject.toml
 ```
 
 ## Modelling strategy
 
-Start simple and improve gradually.
+Start simple and improve gradually. All four versions below are
+shipped — see the [Results](#results) section for numbers.
 
-### Version 1
+### Version 1 — TF-IDF + Logistic Regression (shipped)
 
-```text
-TF-IDF + Logistic Regression
-TF-IDF + Linear SVM
-```
+Four separate `class_weight="balanced"` logistic regression heads
+over TF-IDF unigrams + bigrams, one per supervised task. Fast,
+explainable, used as the baseline.
 
-### Version 2
+### Version 2 — Sentence embeddings + Logistic Regression (shipped)
 
-```text
-Sentence embeddings + classical classifier
-```
+`all-MiniLM-L6-v2` from `sentence-transformers` as a frozen encoder,
+with the same logistic-regression head on top. Trades a bit of
+accuracy for better minority-class recall on sentiment. Optional
+install group: `--with embeddings`.
 
-### Version 3
+### Version 3 — Fine-tuned transformer (shipped)
 
-```text
-Fine-tuned transformer model
-```
+`distilbert-base-uncased` fine-tuned for sentiment via the
+HuggingFace `Trainer` API. The transformer module isolates `torch`
+behind a backend Protocol so the rest of the project (and the test
+suite) stays runnable without it. Optional install group:
+`--with transformer`. Yelp metrics are pending a torch-capable
+environment — see Version 3 in the Results section.
 
-### Version 4
+### Version 4 — Multi-task model (shipped)
 
-```text
-Multi-task model:
-  - aspect classification
-  - sentiment classification
-  - priority classification
-  - action recommendation
-```
+One TF-IDF encoder feeding four classifier heads (sentiment,
+priority, action, aspects) packaged as a single joblib artifact.
+Per-task numbers match Version 1 within ±0.005; the win is one
+transform per inference and a single model file to deploy.
 
-The first version should be simple, explainable, and easy to evaluate. This gives a serious baseline before using transformers or LLMs.
+The first version is the explainable baseline; the later versions
+exist to be honestly compared against it.
 
 ## Install
 
@@ -319,6 +331,31 @@ When `--priority-model` or `--action-model` is omitted, that label
 falls back to the weak rule (priority uses
 `(sentiment, rating, aspect_count)`; action uses
 `(sentiment, aspects)`).
+
+The optional groups add six more commands:
+
+```bash
+# Version 2 — sentence embeddings (--with embeddings)
+feedback-intelligence train embed-sentiment data/processed/yelp_train.csv \
+    models/yelp_sentiment_embed.joblib
+feedback-intelligence train embed-aspects data/processed/yelp_train.csv \
+    models/yelp_aspects_embed.joblib
+
+# Version 3 — fine-tuned transformer (--with transformer)
+feedback-intelligence train transformer-sentiment \
+    data/processed/yelp_train.csv models/yelp_xfmr_sentiment --epochs 2
+feedback-intelligence evaluate transformer-sentiment \
+    data/processed/yelp_test.csv \
+    --model models/yelp_xfmr_sentiment --name yelp_xfmr
+
+# Per-aspect threshold tuning (built-in)
+feedback-intelligence tune-thresholds data/processed/yelp_train.csv \
+    --model models/yelp_aspects.joblib \
+    --output models/yelp_aspects_thresholds.json
+
+# HTTP service for the multi-task model (--with serving)
+feedback-intelligence serve --model models/yelp_multitask.joblib
+```
 
 ## Quick start
 
