@@ -1,7 +1,7 @@
 # Roadmap
 
 The canonical, version-controlled roadmap lives in
-[`ROADMAP.md`](https://github.com/your-org/customer-feedback-intelligence/blob/master/ROADMAP.md)
+[`ROADMAP.md`](https://github.com/diogoribeiro/customer-feedback-intelligence/blob/master/ROADMAP.md)
 at the repo root. This page reproduces its status snapshot.
 
 ## Stage 1 — Repository foundation
